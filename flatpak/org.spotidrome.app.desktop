@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=SpotiDrome
+Comment=Spotify-style client for Navidrome
+Exec=spotidrome
+Icon=org.spotidrome.app
+Terminal=false
+Type=Application
+Categories=Audio;Music;Player;
+StartupWMClass=SpotiDrome

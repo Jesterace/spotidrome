@@ -1,0 +1,41 @@
+app-id: org.spotidrome.app
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: app
+
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --socket=session-bus
+  - --device=dri
+
+modules:
+  - name: spotidrome
+    buildsystem: simple
+    build-commands:
+      # The AppDir already has every shared library SpotiDrome needs
+      # (webkit2gtk, gtk3, etc.) collected next to the binary by Tauri's
+      # AppImage bundler — reuse that instead of rebuilding WebKitGTK from
+      # source inside the Flatpak sandbox, which would take hours.
+      - mkdir -p /app/bin /app/lib /app/share
+      - cp -r appdir/usr/bin/. /app/bin/
+      - cp -r appdir/usr/lib/. /app/lib/
+      - cp -r appdir/usr/lib64/. /app/lib/
+      - cp -r appdir/usr/share/icons /app/share/
+      - install -Dm755 appdir/usr/bin/app /app/bin/spotidrome
+      - install -Dm644 desktop-file /app/share/applications/org.spotidrome.app.desktop
+      - install -Dm644 icon /app/share/icons/hicolor/128x128/apps/org.spotidrome.app.png
+    sources:
+      - type: dir
+        path: ../src-tauri/target/release/bundle/appimage/SpotiDrome.AppDir
+        dest: appdir
+      - type: file
+        path: org.spotidrome.app.desktop
+        dest-filename: desktop-file
+      - type: file
+        path: ../src-tauri/icons/128x128.png
+        dest-filename: icon

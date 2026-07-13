@@ -1,0 +1,153 @@
+import { useAuthStore } from "../store/authStore";
+import { useThemeStore, type Theme } from "../store/themeStore";
+import { useSettingsStore } from "../store/settingsStore";
+import { isTauriApp } from "../utils/platformFetch";
+
+const THEME_OPTIONS: { value: Theme; label: string; swatch: string }[] = [
+  { value: "midnight", label: "Midnight", swatch: "#0a0a0a" },
+  { value: "dim", label: "Dim", swatch: "#17202a" },
+  { value: "charcoal", label: "Charcoal", swatch: "#262626" },
+  { value: "light", label: "Light", swatch: "#ffffff" },
+];
+
+export default function Settings() {
+  const credentials = useAuthStore((s) => s.credentials);
+  const logout = useAuthStore((s) => s.logout);
+  const theme = useThemeStore((s) => s.theme);
+  const setTheme = useThemeStore((s) => s.setTheme);
+  const scrobbleEnabled = useSettingsStore((s) => s.scrobbleEnabled);
+  const setScrobbleEnabled = useSettingsStore((s) => s.setScrobbleEnabled);
+  const minimizeToTray = useSettingsStore((s) => s.minimizeToTray);
+  const setMinimizeToTray = useSettingsStore((s) => s.setMinimizeToTray);
+
+  return (
+    <div className="mx-auto max-w-2xl px-6 pb-8 pt-6 sm:px-8">
+      <h1 className="mb-8 text-2xl font-bold text-text-primary">Settings</h1>
+
+      <Section title="Appearance">
+        <Row label="Theme" description="Changes the app's background and surface colors.">
+          <div className="flex items-center gap-2">
+            {THEME_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setTheme(opt.value)}
+                title={opt.label}
+                aria-label={`${opt.label} theme`}
+                aria-pressed={theme === opt.value}
+                className={`h-7 w-7 rounded-full border-2 ring-1 ring-inset ring-border transition ${
+                  theme === opt.value
+                    ? "border-spotify-green"
+                    : "border-transparent hover:border-text-faint"
+                }`}
+                style={{ backgroundColor: opt.swatch }}
+              />
+            ))}
+          </div>
+        </Row>
+      </Section>
+
+      <Section title="Account">
+        <Row label="Server URL">
+          <span className="text-sm text-text-subtle">{credentials?.serverUrl}</span>
+        </Row>
+        <Row label="Username">
+          <span className="text-sm text-text-subtle">{credentials?.username}</span>
+        </Row>
+        <Row label="Log out" description="Clears saved credentials and returns to the login screen.">
+          <button
+            type="button"
+            onClick={logout}
+            className="rounded-full border border-border px-4 py-1.5 text-xs font-semibold text-text-subtle transition hover:border-red-400 hover:text-red-400"
+          >
+            Log out / change server
+          </button>
+        </Row>
+      </Section>
+
+      <Section title="Playback">
+        <Row
+          label="Scrobble plays to Navidrome"
+          description="Reports each played track back to Navidrome so play counts and history stay accurate."
+        >
+          <Toggle checked={scrobbleEnabled} onChange={setScrobbleEnabled} label="Scrobble plays" />
+        </Row>
+      </Section>
+
+      {isTauriApp() && (
+        <Section title="Desktop">
+          <Row
+            label="Minimize to tray"
+            description="Closing the window hides it to the system tray instead of quitting. Use the tray menu to fully exit."
+          >
+            <Toggle
+              checked={minimizeToTray}
+              onChange={setMinimizeToTray}
+              label="Minimize to tray on close"
+            />
+          </Row>
+        </Section>
+      )}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mb-8">
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-subtle">
+        {title}
+      </h2>
+      <div className="flex flex-col gap-1 rounded-lg bg-panel-raised p-2">{children}</div>
+    </section>
+  );
+}
+
+function Row({
+  label,
+  description,
+  children,
+}: {
+  label: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-6 rounded-md px-3 py-3">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-text-primary">{label}</p>
+        {description && <p className="mt-0.5 text-xs text-text-faint">{description}</p>}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+function Toggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative h-6 w-11 rounded-full transition ${
+        checked ? "bg-spotify-green" : "bg-panel-hover"
+      }`}
+    >
+      <span
+        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+          checked ? "translate-x-[22px]" : "translate-x-0.5"
+        }`}
+      />
+    </button>
+  );
+}
