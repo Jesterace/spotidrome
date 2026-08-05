@@ -1,7 +1,6 @@
 import { useAuthStore } from "../store/authStore";
 import { useThemeStore, type Theme } from "../store/themeStore";
 import { useSettingsStore } from "../store/settingsStore";
-import { isTauriApp } from "../utils/platformFetch";
 
 const THEME_OPTIONS: { value: Theme; label: string; swatch: string }[] = [
   { value: "midnight", label: "Midnight", swatch: "#0a0a0a" },
@@ -17,8 +16,6 @@ export default function Settings() {
   const setTheme = useThemeStore((s) => s.setTheme);
   const scrobbleEnabled = useSettingsStore((s) => s.scrobbleEnabled);
   const setScrobbleEnabled = useSettingsStore((s) => s.setScrobbleEnabled);
-  const minimizeToTray = useSettingsStore((s) => s.minimizeToTray);
-  const setMinimizeToTray = useSettingsStore((s) => s.setMinimizeToTray);
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-8 pt-6 sm:px-8">
@@ -73,21 +70,6 @@ export default function Settings() {
           <Toggle checked={scrobbleEnabled} onChange={setScrobbleEnabled} label="Scrobble plays" />
         </Row>
       </Section>
-
-      {isTauriApp() && (
-        <Section title="Desktop">
-          <Row
-            label="Minimize to tray"
-            description="Closing the window hides it to the system tray instead of quitting. Use the tray menu to fully exit."
-          >
-            <Toggle
-              checked={minimizeToTray}
-              onChange={setMinimizeToTray}
-              label="Minimize to tray on close"
-            />
-          </Row>
-        </Section>
-      )}
     </div>
   );
 }
