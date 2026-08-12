@@ -44,7 +44,7 @@ export default function TrackList({
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!loaded) loadPlaylists(credentials).catch(() => {});
+    if (!loaded) loadPlaylists(credentials).catch(console.error);
   }, [credentials, loaded, loadPlaylists]);
 
   useEffect(() => {
