@@ -24,8 +24,8 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   loadStarred: async (creds) => {
     const starred = await subsonicApi.getStarred2(creds);
     set({
-      starredSongIds: new Set((starred.song ?? []).map((s) => s.id)),
-      starredAlbumIds: new Set((starred.album ?? []).map((a) => a.id)),
+      starredSongIds: (starred.song ?? []).reduce((acc, s) => acc.add(s.id), new Set<string>()),
+      starredAlbumIds: (starred.album ?? []).reduce((acc, a) => acc.add(a.id), new Set<string>()),
       starredSongs: starred.song ?? [],
       starredAlbums: starred.album ?? [],
       loaded: true,
