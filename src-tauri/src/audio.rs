@@ -34,12 +34,17 @@ struct MpvBackend {
   child: Child,
   writer: UnixStream,
   socket_path: PathBuf,
+  _temp_dir: tempfile::TempDir,
 }
 
 impl MpvBackend {
   fn start(app: AppHandle) -> Result<Self, String> {
-    let socket_path = std::env::temp_dir().join(format!("spotidrome-mpv-{}.sock", std::process::id()));
-    let _ = fs::remove_file(&socket_path);
+    let temp_dir = tempfile::Builder::new()
+        .prefix("spotidrome-mpv-")
+        .tempdir()
+        .map_err(|e| format!("failed to create temp dir: {}", e))?;
+    let socket_path = temp_dir.path().join("mpv.sock");
+    // No need to remove file, temp_dir is fresh.
 
     let mut command = Command::new("mpv");
     command
@@ -113,7 +118,7 @@ impl MpvBackend {
     let reader = writer.try_clone().map_err(|error| error.to_string())?;
     thread::spawn(move || read_mpv_events(reader, app));
 
-    let mut backend = Self { child, writer, socket_path };
+    let mut backend = Self { child, writer, socket_path, _temp_dir: temp_dir };
     backend.send(json!(["observe_property", 1, "time-pos"]))?;
     backend.send(json!(["observe_property", 2, "duration"]))?;
     Ok(backend)
