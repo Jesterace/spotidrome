@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCredentials } from "../hooks/useCredentials";
 import { useLibraryStore } from "../store/libraryStore";
@@ -20,7 +20,10 @@ export default function Favorites() {
   }, [credentials, loaded, loadStarred]);
 
   const nothingSaved = starredAlbums.length === 0 && starredSongs.length === 0;
-  const sortedAlbums = sortAlbums(starredAlbums, sortKey, direction);
+  const sortedAlbums = useMemo(
+    () => sortAlbums(starredAlbums, sortKey, direction),
+    [starredAlbums, sortKey, direction]
+  );
 
   return (
     <div className="px-6 pb-8 pt-6 sm:px-8">
