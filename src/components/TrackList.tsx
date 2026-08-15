@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Play, AudioLines, MoreHorizontal, Clock } from "lucide-react";
+import { Play, AudioLines, MoreHorizontal, Clock, Download, Check, LoaderCircle } from "lucide-react";
 import { useCredentials } from "../hooks/useCredentials";
 import { getCoverArtUrl, subsonicApi } from "../api/subsonic";
 import { usePlayerStore } from "../store/playerStore";
@@ -9,6 +9,8 @@ import CoverImage from "./CoverImage";
 import { HeartIcon } from "./icons";
 import { formatDuration } from "../utils/format";
 import type { SubsonicSong } from "../types/subsonic";
+import { useOfflineStore } from "../store/offlineStore";
+import { isTauriApp } from "../utils/platformFetch";
 
 interface TrackListProps {
   songs: SubsonicSong[];
@@ -38,6 +40,9 @@ export default function TrackList({
   const starredSongIds = useLibraryStore((s) => s.starredSongIds);
   const toggleStarSong = useLibraryStore((s) => s.toggleStarSong);
   const { playlists, loaded, loadPlaylists } = usePlaylistStore();
+  const offlineTracks = useOfflineStore((s) => s.tracks);
+  const download = useOfflineStore((s) => s.download);
+  const removeDownload = useOfflineStore((s) => s.remove);
 
   const [openMenuIndex, setOpenMenuIndex] = useState<number | null>(null);
   const [submenuOpen, setSubmenuOpen] = useState(false);
@@ -92,6 +97,7 @@ export default function TrackList({
           const isCurrent = currentTrack?.id === song.id && currentTrack !== undefined;
           const isStarred = starredSongIds.has(song.id);
           const menuOpen = openMenuIndex === index;
+          const offline = offlineTracks[song.id];
 
           return (
             <tr
@@ -172,6 +178,19 @@ export default function TrackList({
                     <MenuItem onClick={() => { addToQueue(song); setOpenMenuIndex(null); }}>
                       Add to queue
                     </MenuItem>
+                    {isTauriApp() && (
+                      <MenuItem
+                        onClick={() => {
+                          const action = offline?.status === "downloaded"
+                            ? removeDownload(song.id)
+                            : download(credentials, song);
+                          action.catch(console.error);
+                          setOpenMenuIndex(null);
+                        }}
+                      >
+                        {offline?.status === "downloaded" ? "Remove download" : "Download"}
+                      </MenuItem>
+                    )}
                     <div className="relative">
                       <MenuItem onClick={() => setSubmenuOpen((v) => !v)}>
                         Add to playlist ▸
@@ -211,6 +230,23 @@ export default function TrackList({
                   </div>
                 )}
               </td>
+              {isTauriApp() && (
+                <td className="px-1 py-2.5 text-text-subtle" title={offline?.error}>
+                  {offline?.status === "downloading" ? (
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                  ) : offline?.status === "downloaded" ? (
+                    <Check className="h-4 w-4 text-spotify-green" />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => download(credentials, song).catch(console.error)}
+                      aria-label={`Download ${song.title}`}
+                    >
+                      <Download className="h-4 w-4 opacity-0 transition group-hover:opacity-100" />
+                    </button>
+                  )}
+                </td>
+              )}
             </tr>
           );
         })}
@@ -230,4 +266,3 @@ function MenuItem({ children, onClick }: { children: React.ReactNode; onClick: (
     </button>
   );
 }
-

@@ -10,6 +10,9 @@ import { PlayIcon, ShuffleIcon } from "../components/icons";
 import { usePlayerStore } from "../store/playerStore";
 import { usePlaylistStore } from "../store/playlistStore";
 import { formatDuration } from "../utils/format";
+import { Download } from "lucide-react";
+import { useOfflineStore } from "../store/offlineStore";
+import { isTauriApp } from "../utils/platformFetch";
 
 export default function PlaylistView() {
   const { id } = useParams<{ id: string }>();
@@ -17,6 +20,7 @@ export default function PlaylistView() {
   const navigate = useNavigate();
   const playQueue = usePlayerStore((s) => s.playQueue);
   const removePlaylist = usePlaylistStore((s) => s.deletePlaylist);
+  const downloadAll = useOfflineStore((s) => s.downloadAll);
 
   const [playlist, setPlaylist] = useState<SubsonicPlaylistWithSongs | null>(null);
   const [loading, setLoading] = useState(true);
@@ -98,6 +102,16 @@ export default function PlaylistView() {
         >
           <PlayIcon className="h-6 w-6" />
         </button>
+        {isTauriApp() && (
+          <button
+            type="button"
+            onClick={() => downloadAll(credentials, songs)}
+            disabled={songs.length === 0}
+            className="flex h-10 items-center gap-2 rounded-full border border-border px-4 text-sm font-semibold text-text-subtle transition hover:border-text-primary hover:text-text-primary disabled:opacity-40"
+          >
+            <Download className="h-5 w-5" /> Download playlist
+          </button>
+        )}
         <button
           type="button"
           onClick={handleShuffle}

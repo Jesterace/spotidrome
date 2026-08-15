@@ -7,9 +7,12 @@ import CoverImage from "../components/CoverImage";
 import TrackList from "../components/TrackList";
 import BackButton from "../components/BackButton";
 import { PlayIcon, ShuffleIcon, HeartIcon } from "../components/icons";
+import { Download } from "lucide-react";
 import { usePlayerStore } from "../store/playerStore";
 import { useLibraryStore } from "../store/libraryStore";
 import { formatDuration } from "../utils/format";
+import { useOfflineStore } from "../store/offlineStore";
+import { isTauriApp } from "../utils/platformFetch";
 
 export default function AlbumView() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +21,7 @@ export default function AlbumView() {
   const playQueue = usePlayerStore((s) => s.playQueue);
   const starredAlbumIds = useLibraryStore((s) => s.starredAlbumIds);
   const toggleStarAlbum = useLibraryStore((s) => s.toggleStarAlbum);
+  const downloadAll = useOfflineStore((s) => s.downloadAll);
 
   const [album, setAlbum] = useState<SubsonicAlbumWithSongs | null>(null);
   const [loading, setLoading] = useState(true);
@@ -103,6 +107,16 @@ export default function AlbumView() {
         >
           <PlayIcon className="h-6 w-6" />
         </button>
+        {isTauriApp() && (
+          <button
+            type="button"
+            onClick={() => downloadAll(credentials, songs)}
+            disabled={songs.length === 0}
+            className="flex h-10 items-center gap-2 rounded-full border border-border px-4 text-sm font-semibold text-text-subtle transition hover:border-text-primary hover:text-text-primary disabled:opacity-40"
+          >
+            <Download className="h-5 w-5" /> Download album
+          </button>
+        )}
         <button
           type="button"
           onClick={handleShuffle}

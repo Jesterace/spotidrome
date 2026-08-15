@@ -12,6 +12,7 @@ import ArtistView from "./pages/ArtistView";
 import Library from "./pages/Library";
 import PlaylistView from "./pages/PlaylistView";
 import Settings from "./pages/Settings";
+import Downloads from "./pages/Downloads";
 
 export default function App() {
   const isConfigured = useAuthStore((s) => s.isConfigured);
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/library" element={<Library />} />
           <Route path="/playlist/:id" element={<PlaylistView />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/downloads" element={<Downloads />} />
         </Route>
       </Routes>
     </BrowserRouter>

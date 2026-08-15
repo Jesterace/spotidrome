@@ -19,6 +19,7 @@ Built for personal/homelab use.
 - Scrobbles plays back to Navidrome so play counts stay accurate
 - Keyboard shortcuts: Space = play/pause, Left/Right = seek, Up/Down = volume
   (disabled while typing in a text field)
+- Android-ready Tauri shell with phone navigation and per-track offline downloads
 
 ## Stack
 
@@ -78,6 +79,22 @@ npm run build
 Output goes to `dist/`. This is a static SPA — serve it with any static file
 server or reverse proxy.
 
+### Android development
+
+The Android shell reuses the React UI and stores downloaded originals in the
+app's private data directory. Install the Android Studio SDK/NDK and Rust Android
+targets, then initialize and run the Tauri project:
+
+```bash
+npm run tauri android init
+npm run tauri android dev
+```
+
+Android playback runs through Media3, including background playback and
+lock-screen controls. If the active Bluetooth output disconnects during music,
+Spotidrome pauses and arms a one-time resume for the next Bluetooth output that
+connects. A manual pause clears that pending resume.
+
 ## Production deployment
 
 In production there is no Vite dev proxy, so the app talks to `serverUrl`
@@ -108,7 +125,7 @@ music.example.com {
 - Credentials (server URL, username, password) are stored in **plaintext** in
   the browser's `localStorage`. That's an intentional tradeoff for a
   single-user homelab tool — don't use this on a shared or public machine.
-- No admin features, transcoding config, lyrics, offline/downloads, or
+- No admin features, transcoding config, playlist-wide downloads, or
   multi-user management — this is a personal-use SPA only.
 
 ## Project structure

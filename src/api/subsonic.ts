@@ -163,6 +163,14 @@ export function getDirectStreamUrl(
   return mediaUrl(creds, "stream", { id: songId }, true);
 }
 
+/** An absolute original-file URL used by the installed app's download worker. */
+export function getDirectDownloadUrl(
+  creds: SubsonicCredentials,
+  songId: string,
+): string {
+  return mediaUrl(creds, "download", { id: songId }, true);
+}
+
 export const subsonicApi = {
   async ping(creds: SubsonicCredentials): Promise<void> {
     await request(creds, "ping");

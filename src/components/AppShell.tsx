@@ -8,6 +8,7 @@ import AudioEngine from "./AudioEngine";
 import { useCredentials } from "../hooks/useCredentials";
 import { useLibraryStore } from "../store/libraryStore";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
+import MobileNav from "./MobileNav";
 
 export default function AppShell() {
   const credentials = useCredentials();
@@ -28,6 +29,7 @@ export default function AppShell() {
         <QueuePanel />
       </div>
       <PlayerBar />
+      <MobileNav />
       <NowPlayingView />
       <AudioEngine />
     </div>

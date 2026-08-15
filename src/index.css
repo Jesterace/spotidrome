@@ -68,6 +68,27 @@ body,
     sans-serif;
 }
 
+body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 767px) {
+  button,
+  a {
+    min-height: 44px;
+  }
+
+  table {
+    table-layout: fixed;
+  }
+
+  th:nth-child(n + 4),
+  td:nth-child(n + 4) {
+    display: none;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
