@@ -11,7 +11,7 @@ const items = [
 
 export default function MobileNav() {
   return (
-    <nav className="grid h-16 shrink-0 grid-cols-5 border-t border-border bg-panel/95 px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+    <nav className="grid h-[calc(4rem+env(safe-area-inset-bottom,0px))] shrink-0 grid-cols-5 border-t border-border bg-panel/95 px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
       {items.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}

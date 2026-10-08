@@ -20,7 +20,7 @@ export default function AppShell() {
   }, [credentials, loadStarred]);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-app-bg">
+    <div className="flex h-dvh flex-col overflow-hidden bg-app-bg">
       <div className="flex min-h-0 flex-1">
         <Sidebar />
         <main className="relative min-w-0 flex-1 overflow-y-auto">
