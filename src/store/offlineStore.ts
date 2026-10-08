@@ -8,6 +8,8 @@ import { isTauriApp } from "../utils/platformFetch";
 
 import { useSettingsStore } from "./settingsStore";
 
+import { downloadProfile, type DownloadQuality } from "../utils/downloadQuality";
+
 type DownloadStatus = "downloading" | "downloaded" | "failed";
 
 interface OfflineTrack {
@@ -15,6 +17,7 @@ interface OfflineTrack {
   status: DownloadStatus;
   error?: string;
   song?: SubsonicSong;
+  quality?: DownloadQuality;
 }
 
 interface OfflineState {
@@ -32,23 +35,24 @@ export const useOfflineStore = create<OfflineState>()(
       download: async (credentials, song) => {
         if (!isTauriApp()) throw new Error("Offline downloads require the installed app.");
         if (get().tracks[song.id]?.status === "downloading" || get().tracks[song.id]?.status === "downloaded") return;
+        const profile = downloadProfile(useSettingsStore.getState().downloadQuality, song.suffix);
         set((state) => ({
-          tracks: { ...state.tracks, [song.id]: { status: "downloading", song } },
+          tracks: { ...state.tracks, [song.id]: { status: "downloading", song, quality: profile.quality } },
         }));
         try {
           const path = await invoke<string>("offline_download", {
-            url: getDirectDownloadUrl(credentials, song.id),
+            url: getDirectDownloadUrl(credentials, song.id, profile.quality),
             trackId: song.id,
-            extension: song.suffix ?? "audio",
+            extension: profile.extension,
             wifiOnly: useSettingsStore.getState().wifiOnlyDownloads,
           });
           set((state) => ({
-            tracks: { ...state.tracks, [song.id]: { status: "downloaded", path, song } },
+            tracks: { ...state.tracks, [song.id]: { status: "downloaded", path, song, quality: profile.quality } },
           }));
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           set((state) => ({
-            tracks: { ...state.tracks, [song.id]: { status: "failed", error: message, song } },
+            tracks: { ...state.tracks, [song.id]: { status: "failed", error: message, song, quality: profile.quality } },
           }));
           throw error;
         }

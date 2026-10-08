@@ -1,3 +1,4 @@
+import { DOWNLOAD_QUALITIES } from "../utils/downloadQuality";
 import { useEffect, useRef, useState } from "react";
 import { Play, AudioLines, MoreHorizontal, Clock, Download, Check, LoaderCircle } from "lucide-react";
 import { useCredentials } from "../hooks/useCredentials";
@@ -136,6 +137,7 @@ export default function TrackList({
               )}
               <td className="min-w-0 px-2 py-2.5">
                 <p className="line-clamp-1 font-medium">{song.title}</p>
+                {offline?.status === "downloaded" && <p className="text-[10px] text-spotify-green">Downloaded · {DOWNLOAD_QUALITIES.find((option) => option.value === (offline.quality ?? "original"))?.label}</p>}
                 {showArtist && (
                   <p className="line-clamp-1 text-xs text-text-subtle">{song.artist}</p>
                 )}

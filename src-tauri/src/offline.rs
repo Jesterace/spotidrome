@@ -56,9 +56,22 @@ pub async fn offline_download(
     .map_err(|error| error.to_string())?;
 
   let partial = destination.with_extension("part");
+  let expects_mp3 = reqwest::Url::parse(&url).map(|url|
+    url.query_pairs().any(|(key, value)| key == "format" && value == "mp3")
+  ).unwrap_or(false);
   let response = reqwest::get(url).await.map_err(|error| error.to_string())?;
   if !response.status().is_success() {
     return Err(format!("Navidrome returned HTTP {}", response.status()));
+  }
+
+  let content_type = response.headers().get(reqwest::header::CONTENT_TYPE)
+    .and_then(|value| value.to_str().ok()).unwrap_or("")
+    .split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+  if matches!(content_type.as_str(), "application/json" | "application/xml" | "text/xml" | "text/html" | "text/plain") {
+    return Err("Navidrome returned an error instead of audio. Check the server and retry.".into());
+  }
+  if expects_mp3 && !matches!(content_type.as_str(), "audio/mpeg" | "audio/mp3" | "audio/x-mp3") {
+    return Err("Navidrome did not return MP3 audio. Enable MP3 transcoding on the server or choose Original download quality.".into());
   }
 
   let mut file = tokio::fs::File::create(&partial)

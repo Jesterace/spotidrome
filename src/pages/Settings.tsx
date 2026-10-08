@@ -1,3 +1,4 @@
+import { DOWNLOAD_QUALITIES, normalizeDownloadQuality } from "../utils/downloadQuality";
 import { useAuthStore } from "../store/authStore";
 import { useThemeStore, type Theme } from "../store/themeStore";
 import { useSettingsStore } from "../store/settingsStore";
@@ -73,6 +74,18 @@ export default function Settings() {
           <Toggle checked={settings.wifiOnlyDownloads} onChange={settings.setWifiOnlyDownloads} label="Wi-Fi-only downloads" />
         </Row>
       </Section>}
+      <Section title="Offline audio">
+        <div className="px-3 py-3">
+          <label htmlFor="download-quality" className="block text-sm font-medium text-text-primary">Download quality</label>
+          <select id="download-quality" value={settings.downloadQuality}
+            onChange={(event) => settings.setDownloadQuality(normalizeDownloadQuality(event.target.value))}
+            className="mt-3 min-h-11 w-full rounded-md border border-border bg-panel-raised px-3 text-sm text-text-primary">
+            {DOWNLOAD_QUALITIES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+          <p className="mt-2 text-xs text-text-subtle">{DOWNLOAD_QUALITIES.find((option) => option.value === settings.downloadQuality)?.detail}</p>
+          <p className="mt-2 text-xs text-text-faint">Applies to new downloads. To change a saved track, remove its download and download it again. Smaller copies require MP3 conversion on your Navidrome server. Your originals on the server stay unchanged.</p>
+        </div>
+      </Section>
       <Section title="Playback">
         <Row
           label="Scrobble plays to Navidrome"

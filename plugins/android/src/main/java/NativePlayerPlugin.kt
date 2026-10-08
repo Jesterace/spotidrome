@@ -178,6 +178,7 @@ class NativePlayerPlugin(private val activity: Activity) : Plugin(activity) {
                 connection.connectTimeout = 15000
                 connection.readTimeout = 30000
                 require(connection.responseCode in 200..299) { "Navidrome returned HTTP ${connection.responseCode}" }
+                DownloadResponsePolicy.validate(connection.contentType, Uri.parse(args.url).getQueryParameter("format") == "mp3")
                 destination.parentFile?.mkdirs()
                 val expected = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
                 val copied = connection.inputStream.use { input -> partial.outputStream().use { output -> input.copyTo(output) } }
