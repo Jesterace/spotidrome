@@ -7,15 +7,23 @@ export interface AndroidPlayerState {
   durationSeconds: number;
   isPlaying: boolean;
   ended: boolean;
+  mediaId: string;
+  playWhenReady: boolean;
 }
 
-export function loadAndroidTrack(payload: {
-  url: string;
-  title: string;
-  artist: string;
-  album: string;
-}) {
+export interface AndroidTrack { id: string; url: string; title: string; artist: string; album: string }
+export interface AndroidQueue {
+  tracks: AndroidTrack[];
+  startIndex: number;
+  positionSeconds: number;
+  playWhenReady: boolean;
+  repeat: string;
+}
+export function loadAndroidTrack(payload: AndroidQueue) {
   return invoke<void>(command("load"), { payload });
+}
+export function configureAndroid(bluetoothAutoResume: boolean) {
+  return invoke<void>(command("configure"), { payload: { bluetoothAutoResume } });
 }
 
 export function playAndroid() { return invoke<void>(command("play")); }

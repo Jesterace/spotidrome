@@ -33,3 +33,8 @@ pub(crate) async fn set_volume<R: Runtime>(app: AppHandle<R>, payload: VolumeReq
 pub(crate) async fn state<R: Runtime>(app: AppHandle<R>) -> Result<PlayerState> {
   app.native_player().state()
 }
+
+#[command]
+pub(crate) async fn configure<R: Runtime>(app: AppHandle<R>, payload: ConfigureRequest) -> Result<()> {
+  app.native_player().configure(payload)
+}

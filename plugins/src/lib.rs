@@ -37,6 +37,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
   Builder::new("native-player")
     .invoke_handler(tauri::generate_handler![
       commands::load,
+      commands::configure,
       commands::play,
       commands::pause,
       commands::seek,

@@ -9,21 +9,30 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.util.UnstableApi
+import androidx.core.content.ContextCompat
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
+@androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private lateinit var player: ExoPlayer
     private lateinit var session: MediaSession
     private lateinit var audioManager: AudioManager
-    private var resumeAfterBluetoothReconnect = false
+    private val resumePolicy = BluetoothResumePolicy()
+    private var bluetoothConnected = false
+    private fun autoResumeEnabled() = getSharedPreferences("playback", 0).getBoolean("bluetoothAutoResume", false)
+    private fun pauseForRouteLoss() {
+        resumePolicy.disconnected(autoResumeEnabled(), player.playWhenReady)
+        player.pause()
+    }
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && player.isPlaying) {
-                resumeAfterBluetoothReconnect = hasBluetoothOutput()
-                player.pause()
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && player.playWhenReady) {
+                if (bluetoothConnected) pauseForRouteLoss() else player.pause()
             }
         }
     }
@@ -31,14 +40,15 @@ class PlaybackService : MediaSessionService() {
     private val deviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
             if (removedDevices.any(::isBluetoothOutput) && (player.isPlaying || player.playWhenReady)) {
-                resumeAfterBluetoothReconnect = true
-                player.pause()
+                pauseForRouteLoss()
             }
+            bluetoothConnected = hasBluetoothOutput()
         }
 
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-            if (resumeAfterBluetoothReconnect && addedDevices.any(::isBluetoothOutput)) {
-                resumeAfterBluetoothReconnect = false
+            bluetoothConnected = hasBluetoothOutput()
+            if (addedDevices.any(::isBluetoothOutput) && resumePolicy.reconnected(autoResumeEnabled())) {
+                // A killed/stopped service is never started by a Bluetooth broadcast.
                 player.play()
             }
         }
@@ -57,10 +67,25 @@ class PlaybackService : MediaSessionService() {
             )
             setHandleAudioBecomingNoisy(false)
         }
-        session = MediaSession.Builder(this, player).build()
+        val sessionPlayer = object : ForwardingPlayer(player) {
+            override fun pause() { resumePolicy.manualPause(); super.pause() }
+            override fun stop() { resumePolicy.manualPause(); super.stop() }
+            override fun setPlayWhenReady(playWhenReady: Boolean) {
+                if (!playWhenReady) resumePolicy.manualPause()
+                super.setPlayWhenReady(playWhenReady)
+            }
+        }
+        setListener(object : MediaSessionService.Listener {
+            override fun onForegroundServiceStartNotAllowedException() {
+                resumePolicy.manualPause()
+                player.pause()
+            }
+        })
+        session = MediaSession.Builder(this, sessionPlayer).build()
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        bluetoothConnected = hasBluetoothOutput()
         audioManager.registerAudioDeviceCallback(deviceCallback, null)
-        registerReceiver(noisyReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        ContextCompat.registerReceiver(this, noisyReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_EXPORTED)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
@@ -87,7 +112,7 @@ class PlaybackService : MediaSessionService() {
         else -> false
     }
 
-    private fun clearBluetoothResume() { resumeAfterBluetoothReconnect = false }
+    private fun clearBluetoothResume() { resumePolicy.manualPause() }
 
     companion object {
         @Volatile private var current: PlaybackService? = null

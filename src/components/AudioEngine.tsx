@@ -7,6 +7,7 @@ import { isTauriApp } from "../utils/platformFetch";
 import { useOfflineStore } from "../store/offlineStore";
 import {
   getAndroidPlayerState,
+  configureAndroid,
   loadAndroidTrack,
   pauseAndroid,
   playAndroid,
@@ -28,8 +29,7 @@ import {
  * falls back to the standard <audio> element.
  */
 export default function AudioEngine() {
-  // The desktop native engine delegates to mpv. Android has no mpv process,
-  // so its WebView audio element is used until the Media3 backend lands.
+  // Android playback and queue advancement belong to the native service.
   const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
   if (isTauriApp() && isAndroid) return <AndroidAudioEngine />;
   return isTauriApp() ? <NativeAudioEngine /> : <WebAudioEngine />;
@@ -37,59 +37,82 @@ export default function AudioEngine() {
 
 function AndroidAudioEngine() {
   const credentials = useAuthStore((s) => s.credentials);
-  const currentTrack = usePlayerStore((s) =>
-    s.currentIndex >= 0 ? s.queue[s.currentIndex] : undefined,
-  );
-  const isPlaying = usePlayerStore((s) => s.isPlaying);
-  const volume = usePlayerStore((s) => s.volume);
-  const seekRequest = usePlayerStore((s) => s.seekRequest);
-  const clearSeekRequest = usePlayerStore((s) => s.clearSeekRequest);
+  const currentTrack = usePlayerStore((s) => s.queue[s.currentIndex]);
   const scrobbleEnabled = useSettingsStore((s) => s.scrobbleEnabled);
-  const endedForQueueId = useRef<string | null>(null);
-
   useEffect(() => {
-    if (!credentials || !currentTrack) return;
-    endedForQueueId.current = null;
-    const localPath = useOfflineStore.getState().tracks[currentTrack.id]?.path;
-    loadAndroidTrack({
-      url: localPath ?? getDirectStreamUrl(credentials, currentTrack.id),
-      title: currentTrack.title,
-      artist: currentTrack.artist ?? "",
-      album: currentTrack.album ?? "",
-    }).catch((error) => console.error("Android player failed to load", error));
-    if (scrobbleEnabled) {
-      subsonicApi.scrobble(credentials, currentTrack.id, true).catch(() => {});
-    }
+    if (credentials && currentTrack && scrobbleEnabled) subsonicApi.scrobble(credentials, currentTrack.id, true).catch(() => {});
   }, [credentials, currentTrack, scrobbleEnabled]);
+  const bluetoothAutoResume = useSettingsStore((s) => s.bluetoothAutoResume);
+  useEffect(() => { configureAndroid(bluetoothAutoResume).catch(console.error); }, [bluetoothAutoResume]);
 
   useEffect(() => {
-    if (!currentTrack) return;
-    (isPlaying ? playAndroid() : pauseAndroid()).catch(console.error);
-  }, [isPlaying, currentTrack]);
-
-  useEffect(() => { setAndroidVolume(volume).catch(console.error); }, [volume]);
-
-  useEffect(() => {
-    if (seekRequest === null) return;
-    seekAndroid(seekRequest).finally(clearSeekRequest);
-  }, [seekRequest, clearSeekRequest]);
-
-  useEffect(() => {
-    if (!currentTrack) return;
-    const timer = window.setInterval(() => {
-      getAndroidPlayerState().then((state) => {
+    if (!credentials) return;
+    let syncing = false;
+    let disposed = false;
+    let pending = 0;
+    let polling = false;
+    let revision = 0;
+    let commands = Promise.resolve();
+    const enqueue = (action: () => Promise<unknown>) => {
+      pending++;
+      revision++;
+      commands = commands.then(async () => { if (!disposed) await action(); })
+        .catch((error) => {
+          console.error("Android playback command failed", error);
+          syncing = true;
+          usePlayerStore.setState({ isPlaying: false });
+          syncing = false;
+        }).finally(() => { pending--; });
+    };
+    const load = (state: ReturnType<typeof usePlayerStore.getState>, keepPosition: boolean) => {
+      const tracks = state.queue.map((song) => {
+        const local = useOfflineStore.getState().tracks[song.id];
+        return {
+          id: song.queueId,
+          url: local?.status === "downloaded" && local.path ? local.path : getDirectStreamUrl(credentials, song.id),
+          title: song.title, artist: song.artist ?? "", album: song.album ?? "",
+        };
+      });
+      enqueue(() => loadAndroidTrack({ tracks, startIndex: Math.max(0, state.currentIndex),
+        positionSeconds: keepPosition ? state.currentTime : 0,
+        playWhenReady: state.isPlaying, repeat: state.repeat }));
+      if (tracks.length) enqueue(() => setAndroidVolume(state.volume));
+    };
+    const initial = usePlayerStore.getState();
+    if (initial.queue.length) load(initial, true);
+    const unsubscribe = usePlayerStore.subscribe((state, previous) => {
+      if (syncing) return;
+      if (state.queue !== previous.queue || state.currentIndex !== previous.currentIndex || state.repeat !== previous.repeat) {
+        load(state, state.queue[state.currentIndex]?.queueId === previous.queue[previous.currentIndex]?.queueId);
+      } else if (state.isPlaying !== previous.isPlaying) {
+        enqueue(() => state.isPlaying ? playAndroid() : pauseAndroid());
+      }
+      if (state.volume !== previous.volume) enqueue(() => setAndroidVolume(state.volume));
+      if (state.seekRequest !== null && state.seekRequest !== previous.seekRequest) {
+        const seconds = state.seekRequest;
+        enqueue(() => seekAndroid(seconds));
+        state.clearSeekRequest();
+      }
+    });
+    const timer = window.setInterval(async () => {
+      if (pending || polling || !usePlayerStore.getState().queue.length) return;
+      polling = true;
+      const requestRevision = revision;
+      try {
+        const state = await getAndroidPlayerState();
+        if (disposed || pending || requestRevision !== revision) return;
         const store = usePlayerStore.getState();
-        store.setCurrentTime(state.positionSeconds);
-        store.setDuration(state.durationSeconds);
-        if (state.ended && endedForQueueId.current !== currentTrack.queueId) {
-          endedForQueueId.current = currentTrack.queueId;
-          store.next(true);
-        }
-      }).catch(() => {});
+        const index = store.queue.findIndex((song) => song.queueId === state.mediaId);
+        if (index < 0) return;
+        syncing = true;
+        usePlayerStore.setState({ currentIndex: index, isPlaying: state.playWhenReady,
+          currentTime: state.positionSeconds, duration: state.durationSeconds });
+        syncing = false;
+      } catch { /* A transient controller disconnect is retried next tick. */ }
+      finally { polling = false; }
     }, 500);
-    return () => window.clearInterval(timer);
-  }, [currentTrack]);
-
+    return () => { disposed = true; unsubscribe(); window.clearInterval(timer); };
+  }, [credentials]);
   return null;
 }
 

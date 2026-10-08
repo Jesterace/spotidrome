@@ -36,14 +36,26 @@ pub async fn offline_download(
   url: String,
   track_id: String,
   extension: String,
+  wifi_only: bool,
 ) -> Result<String, String> {
   let destination = track_path(&app, &track_id, &extension)?;
+  #[cfg(target_os = "android")]
+  {
+    use tauri_plugin_native_player::{NativePlayerExt, DownloadRequest};
+    return app.native_player().download(DownloadRequest {
+      url, path: destination.to_string_lossy().into_owned(), wifi_only,
+    }).map(|result| result.path).map_err(|error| error.to_string());
+  }
+  #[cfg(not(target_os = "android"))]
+  let _ = wifi_only;
+  #[cfg(not(target_os = "android"))]
+  {
   let parent = destination.parent().ok_or("invalid download path")?;
   tokio::fs::create_dir_all(parent)
     .await
     .map_err(|error| error.to_string())?;
 
-  let partial = destination.with_extension(format!("{}.part", extension));
+  let partial = destination.with_extension("part");
   let response = reqwest::get(url).await.map_err(|error| error.to_string())?;
   if !response.status().is_success() {
     return Err(format!("Navidrome returned HTTP {}", response.status()));
@@ -66,6 +78,7 @@ pub async fn offline_download(
     .map_err(|error| error.to_string())?;
 
   Ok(destination.to_string_lossy().into_owned())
+  }
 }
 
 #[tauri::command]
@@ -76,7 +89,7 @@ pub async fn offline_remove(app: AppHandle, path: String) -> Result<(), String> 
     .app_data_dir()
     .map_err(|error| error.to_string())?
     .join("offline");
-  if path.file_name().is_none() || !path.starts_with(&offline_root) {
+  if path.file_name().is_none() || path.parent() != Some(offline_root.as_path()) {
     return Err("refusing to remove a path outside offline storage".into());
   }
   match tokio::fs::remove_file(path).await {

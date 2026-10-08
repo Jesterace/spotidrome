@@ -1,8 +1,11 @@
+import { useCredentials } from "../hooks/useCredentials";
 import { Download } from "lucide-react";
 import TrackList from "../components/TrackList";
 import { useOfflineStore } from "../store/offlineStore";
 
 export default function Downloads() {
+  const credentials = useCredentials();
+  const download = useOfflineStore((state) => state.download);
   const tracks = useOfflineStore((state) => state.tracks);
   const songs = Object.values(tracks)
     .filter((track) => track.status === "downloaded" && track.song)
@@ -18,6 +21,15 @@ export default function Downloads() {
           <h1 className="text-3xl font-bold">Downloads</h1>
           <p className="text-sm text-text-subtle">Available with no network connection</p>
         </div>
+      </div>
+      <div className="mb-4 space-y-3" aria-live="polite">
+        {Object.entries(tracks).filter(([, track]) => track.status !== "downloaded").map(([id, track]) => (
+          <div key={id} className="rounded-lg bg-panel-raised p-3 text-sm">
+            <p>{track.song?.title ?? "Track"}: {track.status === "downloading" ? "Downloading…" : "Download failed"}</p>
+            {track.error && <p className="mt-1 text-text-subtle">{track.error}</p>}
+            {track.status === "failed" && track.song && <button type="button" className="mt-2 min-h-11 text-spotify-green" onClick={() => download(credentials, track.song!).catch(() => {})}>Retry download</button>}
+          </div>
+        ))}
       </div>
       <TrackList songs={songs} showAlbum showAlbumCover />
     </div>

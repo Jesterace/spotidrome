@@ -14,6 +14,7 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
 pub struct NativePlayer<R: Runtime>(AppHandle<R>);
 
 impl<R: Runtime> NativePlayer<R> {
+  pub fn configure(&self, _payload: ConfigureRequest) -> crate::Result<()> { Ok(()) }
   pub fn load(&self, _payload: LoadRequest) -> crate::Result<()> { Ok(()) }
   pub fn play(&self) -> crate::Result<()> { Ok(()) }
   pub fn pause(&self) -> crate::Result<()> { Ok(()) }

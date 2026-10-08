@@ -84,7 +84,7 @@ export default function TrackList({
           <th className="w-10 px-3 py-2 text-right font-normal">#</th>
           {showAlbumCover && <th className="px-2 py-2 font-normal"></th>}
           <th className="px-2 py-2 font-normal">Title</th>
-          {showAlbum && <th className="px-2 py-2 font-normal">Album</th>}
+          {showAlbum && <th className="hidden px-2 py-2 font-normal sm:table-cell">Album</th>}
           <th className="w-10 px-2 py-2 font-normal"></th>
           <th className="w-16 px-3 py-2 text-right font-normal">
             <Clock className="ml-auto h-4 w-4" />
@@ -141,7 +141,7 @@ export default function TrackList({
                 )}
               </td>
               {showAlbum && (
-                <td className="px-2 py-2.5 text-xs text-text-subtle">{song.album}</td>
+                <td className="hidden px-2 py-2.5 text-xs text-text-subtle sm:table-cell">{song.album}</td>
               )}
               <td className="px-2 py-2.5">
                 <button
@@ -165,7 +165,7 @@ export default function TrackList({
                     setOpenMenuIndex(menuOpen ? null : index);
                     setSubmenuOpen(false);
                   }}
-                  className="opacity-0 text-text-faint transition hover:text-text-primary group-hover:opacity-100"
+                  className="min-h-11 min-w-8 text-text-faint transition hover:text-text-primary md:opacity-0 md:group-hover:opacity-100"
                   aria-label="More options"
                 >
                   <MoreHorizontal className="h-4 w-4" />
@@ -240,9 +240,10 @@ export default function TrackList({
                     <button
                       type="button"
                       onClick={() => download(credentials, song).catch(console.error)}
+                      className="min-h-11 min-w-8"
                       aria-label={`Download ${song.title}`}
                     >
-                      <Download className="h-4 w-4 opacity-0 transition group-hover:opacity-100" />
+                      <Download className="h-4 w-4 transition md:opacity-0 md:group-hover:opacity-100" />
                     </button>
                   )}
                 </td>

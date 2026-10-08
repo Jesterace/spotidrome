@@ -5,7 +5,7 @@ const items = [
   { to: "/", label: "Home", icon: Home, end: true },
   { to: "/search", label: "Search", icon: Search },
   { to: "/downloads", label: "Downloads", icon: Download },
-  { to: "/albums", label: "Library", icon: Disc3 },
+  { to: "/library", label: "Library", icon: Disc3 },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 

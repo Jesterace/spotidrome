@@ -25,6 +25,12 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
 pub struct NativePlayer<R: Runtime>(PluginHandle<R>);
 
 impl<R: Runtime> NativePlayer<R> {
+  pub fn configure(&self, payload: ConfigureRequest) -> crate::Result<()> {
+    self.0.run_mobile_plugin("configure", payload).map_err(Into::into)
+  }
+  pub fn download(&self, payload: DownloadRequest) -> crate::Result<DownloadResponse> {
+    self.0.run_mobile_plugin("download", payload).map_err(Into::into)
+  }
   pub fn load(&self, payload: LoadRequest) -> crate::Result<()> {
     self.0.run_mobile_plugin("loadTrack", payload).map_err(Into::into)
   }

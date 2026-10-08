@@ -6,6 +6,8 @@ import type { SubsonicCredentials } from "../api/subsonic";
 import type { SubsonicSong } from "../types/subsonic";
 import { isTauriApp } from "../utils/platformFetch";
 
+import { useSettingsStore } from "./settingsStore";
+
 type DownloadStatus = "downloading" | "downloaded" | "failed";
 
 interface OfflineTrack {
@@ -29,6 +31,7 @@ export const useOfflineStore = create<OfflineState>()(
       tracks: {},
       download: async (credentials, song) => {
         if (!isTauriApp()) throw new Error("Offline downloads require the installed app.");
+        if (get().tracks[song.id]?.status === "downloading" || get().tracks[song.id]?.status === "downloaded") return;
         set((state) => ({
           tracks: { ...state.tracks, [song.id]: { status: "downloading", song } },
         }));
@@ -37,6 +40,7 @@ export const useOfflineStore = create<OfflineState>()(
             url: getDirectDownloadUrl(credentials, song.id),
             trackId: song.id,
             extension: song.suffix ?? "audio",
+            wifiOnly: useSettingsStore.getState().wifiOnlyDownloads,
           });
           set((state) => ({
             tracks: { ...state.tracks, [song.id]: { status: "downloaded", path, song } },
@@ -57,6 +61,7 @@ export const useOfflineStore = create<OfflineState>()(
         }
       },
       remove: async (songId) => {
+        if (get().tracks[songId]?.status === "downloading") return;
         const path = get().tracks[songId]?.path;
         if (path && isTauriApp()) await invoke("offline_remove", { path });
         set((state) => {

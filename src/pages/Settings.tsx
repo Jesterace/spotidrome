@@ -17,6 +17,9 @@ export default function Settings() {
   const scrobbleEnabled = useSettingsStore((s) => s.scrobbleEnabled);
   const setScrobbleEnabled = useSettingsStore((s) => s.setScrobbleEnabled);
 
+  const settings = useSettingsStore();
+  const isAndroid = /Android/i.test(navigator.userAgent);
+
   return (
     <div className="mx-auto max-w-2xl px-6 pb-8 pt-6 sm:px-8">
       <h1 className="mb-8 text-2xl font-bold text-text-primary">Settings</h1>
@@ -62,6 +65,14 @@ export default function Settings() {
         </Row>
       </Section>
 
+      {isAndroid && <Section title="Driving and downloads">
+        <Row label="Resume on Bluetooth reconnect" description="Resume an interrupted session when Bluetooth audio reconnects. A manual pause cancels resume. Open the app to start a new session.">
+          <Toggle checked={settings.bluetoothAutoResume} onChange={settings.setBluetoothAutoResume} label="Resume on Bluetooth reconnect" />
+        </Row>
+        <Row label="Wi-Fi-only downloads" description="Use unmetered Wi-Fi for new downloads. If Wi-Fi drops, retry the download after reconnecting. Changes apply to the next download.">
+          <Toggle checked={settings.wifiOnlyDownloads} onChange={settings.setWifiOnlyDownloads} label="Wi-Fi-only downloads" />
+        </Row>
+      </Section>}
       <Section title="Playback">
         <Row
           label="Scrobble plays to Navidrome"

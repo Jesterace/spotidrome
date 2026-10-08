@@ -1,4 +1,4 @@
-const COMMANDS: &[&str] = &["load", "play", "pause", "seek", "set_volume", "state"];
+const COMMANDS: &[&str] = &["configure", "load", "play", "pause", "seek", "set_volume", "state"];
 
 fn main() {
   tauri_plugin::Builder::new(COMMANDS)
