@@ -16,6 +16,8 @@ Built for personal/homelab use.
 - Playlist create/rename/delete, add/remove tracks
 - Persistent bottom player bar: play/pause, prev/next, seek, shuffle, repeat
   (off/all/one), volume, and a queue panel with click-to-jump and drag-to-reorder
+- Synced and plain-text lyrics from Navidrome with an LRCLIB fallback, including
+  active-line tracking and click-to-seek for timestamped lyrics
 - Scrobbles plays back to Navidrome so play counts stay accurate
 - Keyboard shortcuts: Space = play/pause, Left/Right = seek, Up/Down = volume
   (disabled while typing in a text field)
@@ -108,8 +110,8 @@ music.example.com {
 - Credentials (server URL, username, password) are stored in **plaintext** in
   the browser's `localStorage`. That's an intentional tradeoff for a
   single-user homelab tool — don't use this on a shared or public machine.
-- No admin features, transcoding config, lyrics, offline/downloads, or
-  multi-user management — this is a personal-use SPA only.
+- No admin features, transcoding config, offline/downloads, or multi-user
+  management — this is a personal-use SPA only.
 
 ## Project structure
 
