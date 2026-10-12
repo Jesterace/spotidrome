@@ -23,6 +23,7 @@ interface LyricsPanelProps {
   album?: string;
   duration?: number;
   currentTime: number;
+  onSeek: (seconds: number) => void;
   className?: string;
 }
 
@@ -85,13 +86,14 @@ export default function LyricsPanel({
   album,
   duration,
   currentTime,
+  onSeek,
   className = "",
 }: LyricsPanelProps) {
   const credentials = useCredentials();
   const [lyrics, setLyrics] = useState<LyricsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const lineRefs = useRef<(HTMLParagraphElement | null)[]>([]);
+  const lineRefs = useRef<(HTMLElement | null)[]>([]);
   const activeIndexRef = useRef(-1);
 
   useEffect(() => {
@@ -161,23 +163,49 @@ export default function LyricsPanel({
   return (
     <div className={`overflow-y-auto ${className}`}>
       <div className="flex flex-col gap-3 px-2 py-6 text-center">
-        {lyrics.lines.map((line, i) => (
-          <p
-            key={i}
-            ref={(el) => {
-              lineRefs.current[i] = el;
-            }}
-            className={`text-lg font-semibold transition-colors ${
-              synced
-                ? i === activeIndex
-                  ? "text-text-primary"
-                  : "text-text-faint"
-                : "text-text-primary"
-            }`}
-          >
-            {line.value || " "}
-          </p>
-        ))}
+        {lyrics.lines.map((line, i) => {
+          const seekTime =
+            synced && line.start !== undefined
+              ? Math.max(0, line.start / 1000 + lyrics.offsetSec)
+              : undefined;
+          const className = `text-lg font-semibold transition-colors ${
+            synced
+              ? i === activeIndex
+                ? "text-text-primary"
+                : "text-text-faint"
+              : "text-text-primary"
+          }`;
+
+          if (seekTime !== undefined) {
+            return (
+              <button
+                key={i}
+                ref={(el) => {
+                  lineRefs.current[i] = el;
+                }}
+                type="button"
+                onClick={() => onSeek(seekTime)}
+                className={`${className} w-full cursor-pointer rounded px-2 py-1 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spotify-green`}
+                title="Seek to this lyric"
+                aria-label={line.value ? `Seek to ${line.value}` : "Seek to lyric timestamp"}
+              >
+                {line.value || " "}
+              </button>
+            );
+          }
+
+          return (
+            <p
+              key={i}
+              ref={(el) => {
+                lineRefs.current[i] = el;
+              }}
+              className={className}
+            >
+              {line.value || " "}
+            </p>
+          );
+        })}
       </div>
     </div>
   );

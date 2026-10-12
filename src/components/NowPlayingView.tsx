@@ -115,6 +115,7 @@ export default function NowPlayingView() {
             album={currentTrack.album}
             duration={currentTrack.duration}
             currentTime={currentTime}
+            onSeek={requestSeek}
             className="aspect-square w-full max-w-[420px] rounded-md bg-black/20"
           />
         ) : (
