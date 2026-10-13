@@ -13,7 +13,7 @@ export function sortAlbums(
     // front when sorting oldest-first (or newest-first after inversion).
     if (key === "year" && (a.year === undefined || b.year === undefined)) {
       if (a.year === undefined && b.year === undefined) {
-        return a.name.localeCompare(b.name);
+        return (a.name ?? "").localeCompare(b.name ?? "");
       }
       return a.year === undefined ? 1 : -1;
     }
@@ -30,7 +30,7 @@ export function sortAlbums(
         cmp = a.year! - b.year!;
         break;
     }
-    if (cmp === 0) cmp = a.name.localeCompare(b.name);
+    if (cmp === 0) cmp = (a.name ?? "").localeCompare(b.name ?? "");
     return direction === "asc" ? cmp : -cmp;
   });
   return sorted;
