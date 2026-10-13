@@ -17,6 +17,7 @@ pub fn run() {
       audio::audio_seek,
       offline::offline_download,
       offline::offline_remove,
+      offline::offline_file_size,
     ])
     .setup(|app| {
       #[cfg(desktop)]

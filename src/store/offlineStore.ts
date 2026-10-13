@@ -14,6 +14,7 @@ type DownloadStatus = "downloading" | "downloaded" | "failed";
 
 interface OfflineTrack {
   path?: string;
+  size?: number;
   status: DownloadStatus;
   error?: string;
   song?: SubsonicSong;
@@ -25,8 +26,11 @@ interface OfflineState {
   download: (credentials: SubsonicCredentials, song: SubsonicSong) => Promise<void>;
   downloadAll: (credentials: SubsonicCredentials, songs: SubsonicSong[]) => Promise<void>;
   remove: (songId: string) => Promise<void>;
+  localPath: (songId: string) => Promise<string | undefined>;
   playbackUrl: (songId: string) => string | undefined;
 }
+
+const inFlight = new Map<string, Promise<void>>();
 
 export const useOfflineStore = create<OfflineState>()(
   persist(
@@ -34,7 +38,16 @@ export const useOfflineStore = create<OfflineState>()(
       tracks: {},
       download: async (credentials, song) => {
         if (!isTauriApp()) throw new Error("Offline downloads require the installed app.");
-        if (get().tracks[song.id]?.status === "downloading" || get().tracks[song.id]?.status === "downloaded") return;
+        const active = inFlight.get(song.id);
+        if (active) return active;
+        const task = (async () => {
+        const previous = get().tracks[song.id];
+        if (previous?.status === "downloaded" && previous.path) {
+          const size = await invoke<number>("offline_file_size", { path: previous.path }).catch(() => 0);
+          if (size > 0 && (previous.size === undefined || previous.size === size)) {
+            return;
+          }
+        }
         const profile = downloadProfile(useSettingsStore.getState().downloadQuality, song.suffix);
         set((state) => ({
           tracks: { ...state.tracks, [song.id]: { status: "downloading", song, quality: profile.quality } },
@@ -46,8 +59,10 @@ export const useOfflineStore = create<OfflineState>()(
             extension: profile.extension,
             wifiOnly: useSettingsStore.getState().wifiOnlyDownloads,
           });
+          const size = await invoke<number>("offline_file_size", { path });
+          if (size <= 0) throw new Error("Downloaded file is missing or empty. Retry download.");
           set((state) => ({
-            tracks: { ...state.tracks, [song.id]: { status: "downloaded", path, song, quality: profile.quality } },
+            tracks: { ...state.tracks, [song.id]: { status: "downloaded", path, size, song, quality: profile.quality } },
           }));
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -56,16 +71,18 @@ export const useOfflineStore = create<OfflineState>()(
           }));
           throw error;
         }
+        })();
+        inFlight.set(song.id, task);
+        try { await task; } finally { inFlight.delete(song.id); }
       },
       downloadAll: async (credentials, songs) => {
         for (const song of songs) {
-          if (get().tracks[song.id]?.status === "downloaded") continue;
           try { await get().download(credentials, song); }
           catch { /* Keep the failed row visible and continue the collection. */ }
         }
       },
       remove: async (songId) => {
-        if (get().tracks[songId]?.status === "downloading") return;
+        if (inFlight.has(songId)) return;
         const path = get().tracks[songId]?.path;
         if (path && isTauriApp()) await invoke("offline_remove", { path });
         set((state) => {
@@ -73,6 +90,12 @@ export const useOfflineStore = create<OfflineState>()(
           delete tracks[songId];
           return { tracks };
         });
+      },
+      localPath: async (songId) => {
+        const entry = get().tracks[songId];
+        if (entry?.status !== "downloaded" || !entry.path) return undefined;
+        const size = await invoke<number>("offline_file_size", { path: entry.path }).catch(() => 0);
+        return size > 0 && (entry.size === undefined || entry.size === size) ? entry.path : undefined;
       },
       playbackUrl: (songId) => {
         const entry = get().tracks[songId];

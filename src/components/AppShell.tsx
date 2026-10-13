@@ -1,3 +1,4 @@
+import { AutoDownloadLiked } from "./LikedDownloads";
 import { useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
@@ -32,6 +33,7 @@ export default function AppShell() {
       <MobileNav />
       <NowPlayingView />
       <AudioEngine />
+      <AutoDownloadLiked />
     </div>
   );
 }

@@ -70,7 +70,10 @@ export default function Settings() {
         <Row label="Resume on Bluetooth reconnect" description="Resume an interrupted session when Bluetooth audio reconnects. A manual pause cancels resume. Open the app to start a new session.">
           <Toggle checked={settings.bluetoothAutoResume} onChange={settings.setBluetoothAutoResume} label="Resume on Bluetooth reconnect" />
         </Row>
-        <Row label="Wi-Fi-only downloads" description="Use unmetered Wi-Fi for new downloads. If Wi-Fi drops, retry the download after reconnecting. Changes apply to the next download.">
+        <Row label="Auto-download Liked Songs" description="Save Navidrome Liked Songs while the app is open. Unliking keeps downloaded music. Turn off to stop after the current song.">
+          <Toggle checked={settings.autoDownloadLiked} onChange={settings.setAutoDownloadLiked} label="Auto-download Liked Songs" />
+        </Row>
+        <Row label="Wi-Fi-only downloads" description="On by default. Turn off to allow cellular downloads. Use unmetered Wi-Fi for new downloads. If Wi-Fi drops, retry the download after reconnecting. Changes apply to the next download.">
           <Toggle checked={settings.wifiOnlyDownloads} onChange={settings.setWifiOnlyDownloads} label="Wi-Fi-only downloads" />
         </Row>
       </Section>}

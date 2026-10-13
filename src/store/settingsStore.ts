@@ -7,6 +7,7 @@ const STORAGE_KEY = "spotidrome.settings";
 interface StoredSettings {
   scrobbleEnabled: boolean;
   bluetoothAutoResume: boolean;
+  autoDownloadLiked: boolean;
   wifiOnlyDownloads: boolean;
   downloadQuality: DownloadQuality;
 }
@@ -14,6 +15,7 @@ interface StoredSettings {
 const DEFAULTS: StoredSettings = {
   scrobbleEnabled: true,
   bluetoothAutoResume: false,
+  autoDownloadLiked: false,
   wifiOnlyDownloads: true,
   downloadQuality: "original",
 };
@@ -34,6 +36,7 @@ function persist(settings: StoredSettings) {
 }
 
 interface SettingsState extends StoredSettings {
+  setAutoDownloadLiked: (enabled: boolean) => void;
   setDownloadQuality: (quality: DownloadQuality) => void;
   setBluetoothAutoResume: (enabled: boolean) => void;
   setWifiOnlyDownloads: (enabled: boolean) => void;
@@ -46,6 +49,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   return {
     ...initial,
 
+    setAutoDownloadLiked: (enabled) => {
+      persist({ ...get(), autoDownloadLiked: enabled });
+      set({ autoDownloadLiked: enabled });
+    },
     setDownloadQuality: (quality) => {
       const downloadQuality = normalizeDownloadQuality(quality);
       persist({ ...get(), downloadQuality });

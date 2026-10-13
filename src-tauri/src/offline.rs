@@ -111,3 +111,19 @@ pub async fn offline_remove(app: AppHandle, path: String) -> Result<(), String> 
     Err(error) => Err(error.to_string()),
   }
 }
+
+// Only published files in app-private storage are eligible, never partial transfers.
+#[tauri::command]
+pub async fn offline_file_size(app: AppHandle, path: String) -> Result<u64, String> {
+  let path = Path::new(&path);
+  let root = app.path().app_data_dir().map_err(|e| e.to_string())?.join("offline");
+  if path.parent() != Some(root.as_path()) || path.extension().is_some_and(|e| e == "part") {
+    return Ok(0);
+  }
+  match tokio::fs::symlink_metadata(path).await {
+    Ok(meta) if meta.is_file() => Ok(meta.len()),
+    Ok(_) => Ok(0),
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(0),
+    Err(e) => Err(e.to_string()),
+  }
+}

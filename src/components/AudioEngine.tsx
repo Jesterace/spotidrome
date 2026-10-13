@@ -65,18 +65,21 @@ function AndroidAudioEngine() {
         }).finally(() => { pending--; });
     };
     const load = (state: ReturnType<typeof usePlayerStore.getState>, keepPosition: boolean) => {
-      const tracks = state.queue.map((song) => {
-        const local = useOfflineStore.getState().tracks[song.id];
+      enqueue(async () => {
+      const tracks = await Promise.all(state.queue.map(async (song) => {
+        const local = await useOfflineStore.getState().localPath(song.id);
         return {
           id: song.queueId,
-          url: local?.status === "downloaded" && local.path ? local.path : getDirectStreamUrl(credentials, song.id),
+          url: local ?? getDirectStreamUrl(credentials, song.id),
           title: song.title, artist: song.artist ?? "", album: song.album ?? "",
         };
-      });
-      enqueue(() => loadAndroidTrack({ tracks, startIndex: Math.max(0, state.currentIndex),
+      }));
+      if (disposed) return;
+      await loadAndroidTrack({ tracks, startIndex: Math.max(0, state.currentIndex),
         positionSeconds: keepPosition ? state.currentTime : 0,
-        playWhenReady: state.isPlaying, repeat: state.repeat }));
-      if (tracks.length) enqueue(() => setAndroidVolume(state.volume));
+        playWhenReady: state.isPlaying, repeat: state.repeat });
+      if (tracks.length) await setAndroidVolume(state.volume);
+      });
     };
     const initial = usePlayerStore.getState();
     if (initial.queue.length) load(initial, true);

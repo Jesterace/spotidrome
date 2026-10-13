@@ -1,3 +1,4 @@
+import LikedDownloads from "../components/LikedDownloads";
 import { useCredentials } from "../hooks/useCredentials";
 import { Download } from "lucide-react";
 import TrackList from "../components/TrackList";
@@ -22,6 +23,7 @@ export default function Downloads() {
           <p className="text-sm text-text-subtle">Available with no network connection</p>
         </div>
       </div>
+      <LikedDownloads />
       <div className="mb-4 space-y-3" aria-live="polite">
         {Object.entries(tracks).filter(([, track]) => track.status !== "downloaded").map(([id, track]) => (
           <div key={id} className="rounded-lg bg-panel-raised p-3 text-sm">
