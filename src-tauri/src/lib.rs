@@ -1,6 +1,7 @@
 use tauri::Manager;
 
 mod audio;
+mod secrets;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -27,6 +28,9 @@ pub fn run() {
       audio::audio_set_volume,
       audio::audio_seek,
       audio::audio_set_equalizer,
+      secrets::secret_get,
+      secrets::secret_set,
+      secrets::secret_delete,
     ])
     .setup(|app| {
       app.manage(audio::init(app.handle().clone()));

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { subsonicApi, SubsonicApiError } from "../api/subsonic";
 import { useAuthStore } from "../store/authStore";
+import { keyringAvailable } from "../utils/secretStore";
 
 type TestState = "idle" | "testing" | "ok" | "error";
 
@@ -15,8 +16,10 @@ function normalizeServerUrl(raw: string): string {
 
 export default function LoginScreen() {
   const setCredentials = useAuthStore((s) => s.setCredentials);
-  const [serverUrl, setServerUrl] = useState("");
-  const [username, setUsername] = useState("");
+  const savedServer = useAuthStore((s) => s.savedServer);
+  const notice = useAuthStore((s) => s.notice);
+  const [serverUrl, setServerUrl] = useState(savedServer?.serverUrl ?? "");
+  const [username, setUsername] = useState(savedServer?.username ?? "");
   const [password, setPassword] = useState("");
   const [testState, setTestState] = useState<TestState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +56,7 @@ export default function LoginScreen() {
     setSubmitting(true);
     const ok = await runTest();
     if (ok) {
-      setCredentials({
+      await setCredentials({
         serverUrl: normalizeServerUrl(serverUrl),
         username: username.trim(),
         password,
@@ -74,6 +77,12 @@ export default function LoginScreen() {
             Connect to your Navidrome server
           </p>
         </div>
+
+        {notice && (
+          <div className="mb-4 rounded-md bg-yellow-500/10 px-3 py-2 text-sm text-yellow-300">
+            {notice}
+          </div>
+        )}
 
         <form
           onSubmit={handleSubmit}
@@ -126,8 +135,9 @@ export default function LoginScreen() {
         </form>
 
         <p className="mt-4 text-center text-xs text-text-faint">
-          Credentials are stored in your browser's local storage, unencrypted.
-          Intended for personal/homelab use only.
+          {keyringAvailable()
+            ? "Your password is kept in your system keyring (KWallet), never in plain text."
+            : "Your password isn't saved in the browser version; you'll log in each session."}
         </p>
       </div>
     </div>

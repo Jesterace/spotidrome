@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { useAuthStore } from "./store/authStore";
 import LoginScreen from "./pages/LoginScreen";
@@ -15,6 +16,17 @@ import Settings from "./pages/Settings";
 
 export default function App() {
   const isConfigured = useAuthStore((s) => s.isConfigured);
+  const status = useAuthStore((s) => s.status);
+  const init = useAuthStore((s) => s.init);
+
+  // Fetch the saved password from the keyring (KWallet) once at startup.
+  useEffect(() => {
+    init();
+  }, [init]);
+
+  if (status === "loading") {
+    return <div className="min-h-screen bg-app-bg" />;
+  }
 
   if (!isConfigured) {
     return <LoginScreen />;

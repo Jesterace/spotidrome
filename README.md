@@ -107,9 +107,10 @@ music.example.com {
 
 ## Notes / limitations
 
-- Credentials (server URL, username, password) are stored in **plaintext** in
-  the browser's `localStorage`. That's an intentional tradeoff for a
-  single-user homelab tool — don't use this on a shared or public machine.
+- In the desktop app the password is stored in the OS keyring (KWallet / GNOME
+  Keyring via the Secret Service API); only the server URL and username are kept
+  in `localStorage`. The browser build never saves the password. Older versions
+  that stored it in plain text are migrated automatically on first launch.
 - No admin features, transcoding config, offline/downloads, or multi-user
   management — this is a personal-use SPA only.
 
