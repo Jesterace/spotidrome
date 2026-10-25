@@ -4,11 +4,14 @@ import { usePlayerStore } from "../store/playerStore";
 const SEEK_STEP = 5;
 const VOLUME_STEP = 0.05;
 
+/** Input types that don't take typed text; shortcuts stay active on these (e.g. sliders). */
+const NON_TEXT_INPUT_TYPES = new Set(["range", "checkbox", "radio", "button", "submit", "reset", "color", "file"]);
+
 function isTypingTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
   const tag = el.tagName;
+  if (el instanceof HTMLInputElement) return !NON_TEXT_INPUT_TYPES.has(el.type);
   return (
-    tag === "INPUT" ||
     tag === "TEXTAREA" ||
     tag === "SELECT" ||
     el.isContentEditable
@@ -27,7 +30,12 @@ export function useKeyboardShortcuts() {
         duration,
         setVolume,
         volume,
+        queue,
+        currentIndex,
       } = usePlayerStore.getState();
+      // mpv reports the real length a moment after a track starts; fall back
+      // to the library's length until then.
+      const trackLength = duration || queue[currentIndex]?.duration || 0;
 
       switch (e.key) {
         case " ":
@@ -36,7 +44,8 @@ export function useKeyboardShortcuts() {
           break;
         case "ArrowRight":
           e.preventDefault();
-          requestSeek(Math.min(duration || 0, currentTime + SEEK_STEP));
+          // With no known length, skip it rather than jumping back to 0:00.
+          if (trackLength > 0) requestSeek(Math.min(trackLength, currentTime + SEEK_STEP));
           break;
         case "ArrowLeft":
           e.preventDefault();
