@@ -23,50 +23,52 @@ function snapshot(s: PlayerState) {
 }
 
 /** Saves the queue, position, shuffle/repeat and volume as they change. */
+export function startPlayerPersistence(): () => void {
+  let lastPositionSave = 0;
+  let pending: ReturnType<typeof setTimeout> | null = null;
+
+  const saveNow = () => {
+    if (pending) {
+      clearTimeout(pending);
+      pending = null;
+    }
+    lastPositionSave = Date.now();
+    savePlayer(snapshot(usePlayerStore.getState()));
+  };
+  // Bundle bursts of changes (e.g. drag-reordering) into one write.
+  const saveSoon = () => {
+    if (!pending) pending = setTimeout(saveNow, 300);
+  };
+
+  const unsubscribe = usePlayerStore.subscribe((s, prev) => {
+    const structural =
+      s.queue !== prev.queue ||
+      s.originalQueue !== prev.originalQueue ||
+      s.currentIndex !== prev.currentIndex ||
+      s.shuffle !== prev.shuffle ||
+      s.repeat !== prev.repeat ||
+      s.volume !== prev.volume ||
+      s.isPlaying !== prev.isPlaying ||
+      s.resumeAt !== prev.resumeAt;
+    if (structural) {
+      saveSoon();
+    } else if (s.currentTime !== prev.currentTime && Date.now() - lastPositionSave > POSITION_SAVE_MS) {
+      saveNow();
+    }
+  });
+
+  // Catch the exact position when the window closes.
+  window.addEventListener("pagehide", saveNow);
+  window.addEventListener("beforeunload", saveNow);
+
+  return () => {
+    unsubscribe();
+    window.removeEventListener("pagehide", saveNow);
+    window.removeEventListener("beforeunload", saveNow);
+    if (pending) saveNow();
+  };
+}
+
 export function usePlayerPersistence() {
-  useEffect(() => {
-    let lastPositionSave = 0;
-    let pending: ReturnType<typeof setTimeout> | null = null;
-
-    const saveNow = () => {
-      if (pending) {
-        clearTimeout(pending);
-        pending = null;
-      }
-      lastPositionSave = Date.now();
-      savePlayer(snapshot(usePlayerStore.getState()));
-    };
-    // Bundle bursts of changes (e.g. drag-reordering) into one write.
-    const saveSoon = () => {
-      if (!pending) pending = setTimeout(saveNow, 300);
-    };
-
-    const unsubscribe = usePlayerStore.subscribe((s, prev) => {
-      const structural =
-        s.queue !== prev.queue ||
-        s.originalQueue !== prev.originalQueue ||
-        s.currentIndex !== prev.currentIndex ||
-        s.shuffle !== prev.shuffle ||
-        s.repeat !== prev.repeat ||
-        s.volume !== prev.volume ||
-        s.isPlaying !== prev.isPlaying ||
-        s.resumeAt !== prev.resumeAt;
-      if (structural) {
-        saveSoon();
-      } else if (s.currentTime !== prev.currentTime && Date.now() - lastPositionSave > POSITION_SAVE_MS) {
-        saveNow();
-      }
-    });
-
-    // Catch the exact position when the window closes.
-    window.addEventListener("pagehide", saveNow);
-    window.addEventListener("beforeunload", saveNow);
-
-    return () => {
-      unsubscribe();
-      window.removeEventListener("pagehide", saveNow);
-      window.removeEventListener("beforeunload", saveNow);
-      if (pending) saveNow();
-    };
-  }, []);
+  useEffect(() => startPlayerPersistence(), []);
 }

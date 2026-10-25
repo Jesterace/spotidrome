@@ -20,48 +20,50 @@ const MAX_TICK_SEC = 2;
  * never counts as a play. Each play of a track (including every repeat-one
  * loop) is tracked separately via the player's playToken.
  */
+export function startScrobbler(): () => void {
+  let playKey: string | null = null;
+  let listened = 0;
+  let lastPosition: number | null = null;
+  let nowPlayingSent = false;
+  let submitted = false;
+
+  return usePlayerStore.subscribe((state) => {
+    const track = state.currentIndex >= 0 ? state.queue[state.currentIndex] : undefined;
+    const key = track ? `${track.queueId}:${state.playToken}` : null;
+    if (key !== playKey) {
+      playKey = key;
+      listened = 0;
+      lastPosition = null;
+      nowPlayingSent = false;
+      submitted = false;
+    }
+    if (!track) return;
+
+    const position = state.currentTime;
+    if (lastPosition !== null && state.isPlaying) {
+      const delta = position - lastPosition;
+      if (delta > 0 && delta <= MAX_TICK_SEC) listened += delta;
+    }
+    lastPosition = position;
+
+    if (listened <= 0) return;
+    const credentials = useAuthStore.getState().credentials;
+    if (!credentials || !useSettingsStore.getState().scrobbleEnabled) return;
+
+    if (!nowPlayingSent) {
+      nowPlayingSent = true;
+      subsonicApi.scrobble(credentials, track.id, false).catch(() => {});
+    }
+
+    const duration = track.duration || state.duration;
+    const threshold = duration > 0 ? Math.min(duration / 2, MAX_THRESHOLD_SEC) : MAX_THRESHOLD_SEC;
+    if (!submitted && listened >= threshold) {
+      submitted = true;
+      subsonicApi.scrobble(credentials, track.id, true).catch(() => {});
+    }
+  });
+}
+
 export function useScrobbler() {
-  useEffect(() => {
-    let playKey: string | null = null;
-    let listened = 0;
-    let lastPosition: number | null = null;
-    let nowPlayingSent = false;
-    let submitted = false;
-
-    return usePlayerStore.subscribe((state) => {
-      const track = state.currentIndex >= 0 ? state.queue[state.currentIndex] : undefined;
-      const key = track ? `${track.queueId}:${state.playToken}` : null;
-      if (key !== playKey) {
-        playKey = key;
-        listened = 0;
-        lastPosition = null;
-        nowPlayingSent = false;
-        submitted = false;
-      }
-      if (!track) return;
-
-      const position = state.currentTime;
-      if (lastPosition !== null && state.isPlaying) {
-        const delta = position - lastPosition;
-        if (delta > 0 && delta <= MAX_TICK_SEC) listened += delta;
-      }
-      lastPosition = position;
-
-      if (listened <= 0) return;
-      const credentials = useAuthStore.getState().credentials;
-      if (!credentials || !useSettingsStore.getState().scrobbleEnabled) return;
-
-      if (!nowPlayingSent) {
-        nowPlayingSent = true;
-        subsonicApi.scrobble(credentials, track.id, false).catch(() => {});
-      }
-
-      const duration = track.duration || state.duration;
-      const threshold = duration > 0 ? Math.min(duration / 2, MAX_THRESHOLD_SEC) : MAX_THRESHOLD_SEC;
-      if (!submitted && listened >= threshold) {
-        submitted = true;
-        subsonicApi.scrobble(credentials, track.id, true).catch(() => {});
-      }
-    });
-  }, []);
+  useEffect(() => startScrobbler(), []);
 }

@@ -83,7 +83,15 @@ npm run desktop:dev   # desktop app with hot reload
 npm run dev           # browser-only, http://localhost:5199
 npm run lint          # oxlint
 npm run build         # type-check (strict) + production web build
+npm test              # unit tests (Vitest)
+npm run test:rust     # Rust unit tests (equalizer filter)
 ```
+
+Tests live next to the code in `__tests__` folders and run in plain Node; the
+Tauri bridge (keyring, mpv, desktop integration) is mocked. They cover the
+player queue/shuffle/repeat logic, resuming between launches, scrobbling
+rules, password storage, media keys and notifications, lyrics parsing and
+server-address handling.
 
 In dev, requests go through Vite's proxy, which avoids CORS. In the browser
 build there is no mpv (it falls back to an HTML5 `<audio>` element, without the

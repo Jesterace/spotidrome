@@ -352,6 +352,44 @@ pub fn audio_set_replaygain(state: State<AudioPlayer>, mode: String) {
   let _ = state.sender.send(AudioCommand::SetReplayGain(mode));
 }
 
+#[cfg(test)]
+mod tests {
+  use super::equalizer_filter;
+
+  #[test]
+  fn flat_eq_means_no_filter() {
+    assert_eq!(equalizer_filter(&[0.0; 10]), "");
+  }
+
+  #[test]
+  fn boosts_get_a_matching_pregain_cut() {
+    let gains = [6.0, 5.0, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    assert_eq!(
+      equalizer_filter(&gains),
+      "lavfi=[equalizer=f=31:t=o:w=1:g=6.0,equalizer=f=62:t=o:w=1:g=5.0,\
+equalizer=f=125:t=o:w=1:g=4.0,equalizer=f=250:t=o:w=1:g=2.0,volume=-6.0dB]"
+    );
+  }
+
+  #[test]
+  fn cuts_only_need_no_pregain() {
+    let mut gains = [0.0; 10];
+    gains[9] = -3.0;
+    assert_eq!(equalizer_filter(&gains), "lavfi=[equalizer=f=16000:t=o:w=1:g=-3.0]");
+  }
+
+  #[test]
+  fn out_of_range_and_nan_are_tamed() {
+    let mut gains = [0.0; 10];
+    gains[0] = 50.0;
+    gains[1] = f32::NAN;
+    assert_eq!(
+      equalizer_filter(&gains),
+      "lavfi=[equalizer=f=31:t=o:w=1:g=12.0,volume=-12.0dB]"
+    );
+  }
+}
+
 /// `gains` are dB values for the 10 bands in `EQ_FREQUENCIES` order.
 #[tauri::command]
 pub fn audio_set_equalizer(state: State<AudioPlayer>, enabled: bool, gains: Vec<f32>) {
