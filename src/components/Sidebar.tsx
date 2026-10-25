@@ -1,9 +1,19 @@
 import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { Home, Search, Library, Users, Disc3, Plus, Settings } from "lucide-react";
+import { Home, Search, Library, Users, Disc3, Plus, Settings, ChevronRight } from "lucide-react";
 import { useCredentials } from "../hooks/useCredentials";
 import { usePlaylistStore } from "../store/playlistStore";
 import { HeartIcon } from "./icons";
+
+const PLAYLISTS_OPEN_KEY = "spotidrome.sidebar.playlistsOpen";
+
+function loadPlaylistsOpen(): boolean {
+  try {
+    return localStorage.getItem(PLAYLISTS_OPEN_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-4 rounded-md px-3 py-2 text-sm font-semibold transition ${
@@ -15,6 +25,17 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const { playlists, loaded, loadPlaylists, createPlaylist } = usePlaylistStore();
   const [creating, setCreating] = useState(false);
+  const [playlistsOpen, setPlaylistsOpen] = useState(loadPlaylistsOpen);
+
+  function togglePlaylists() {
+    const next = !playlistsOpen;
+    setPlaylistsOpen(next);
+    try {
+      localStorage.setItem(PLAYLISTS_OPEN_KEY, String(next));
+    } catch {
+      // Not fatal: it just won't be remembered.
+    }
+  }
 
   useEffect(() => {
     if (!loaded) loadPlaylists(credentials).catch(() => {});
@@ -69,9 +90,21 @@ export default function Sidebar() {
 
       <div className="flex flex-1 flex-col gap-1 overflow-hidden rounded-lg bg-panel p-2">
         <div className="flex items-center justify-between px-2 pb-1 pt-1">
-          <span className="text-sm font-semibold text-text-subtle max-md:hidden">
+          <button
+            type="button"
+            onClick={togglePlaylists}
+            aria-expanded={playlistsOpen}
+            title={playlistsOpen ? "Hide playlists" : "Show playlists"}
+            className="flex items-center gap-1 rounded-md text-sm font-semibold text-text-subtle transition hover:text-text-primary max-md:hidden"
+          >
+            <ChevronRight
+              className={`h-4 w-4 shrink-0 transition-transform ${playlistsOpen ? "rotate-90" : ""}`}
+            />
             Playlists
-          </span>
+            {!playlistsOpen && playlists.length > 0 && (
+              <span className="font-normal text-text-faint">({playlists.length})</span>
+            )}
+          </button>
           <button
             type="button"
             onClick={handleCreatePlaylist}
@@ -82,7 +115,7 @@ export default function Sidebar() {
             <Plus className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto">
+        <div className={`flex-1 overflow-y-auto ${playlistsOpen ? "" : "md:invisible"}`}>
           {playlists.length === 0 && (
             <p className="px-2 py-2 text-xs text-text-faint max-md:hidden">
               No playlists yet.
