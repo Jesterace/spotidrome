@@ -6,6 +6,7 @@ import type { SubsonicArtistDetail } from "../types/subsonic";
 import CoverImage from "../components/CoverImage";
 import AlbumCard from "../components/AlbumCard";
 import BackButton from "../components/BackButton";
+import ArtistAbout from "../components/ArtistAbout";
 import AlbumSortControl from "../components/AlbumSortControl";
 import { sortAlbums, type AlbumSortKey, type SortDirection } from "../utils/sortAlbums";
 
@@ -90,6 +91,8 @@ export default function ArtistView() {
           </div>
         )}
       </div>
+
+      <ArtistAbout artistId={artist.id} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import type {
   SubsonicAlbumList2,
   SubsonicAlbumWithSongs,
   SubsonicArtistDetail,
+  SubsonicArtistInfo2,
   SubsonicArtists,
   SubsonicPlaylist,
   SubsonicPlaylistWithSongs,
@@ -220,6 +221,16 @@ export const subsonicApi = {
       { id },
     );
     return data.artist;
+  },
+
+  /** Bio + similar artists; similar artists are limited to ones in the library. */
+  async getArtistInfo2(creds: SubsonicCredentials, id: string) {
+    const data = await request<{ artistInfo2: SubsonicArtistInfo2 }>(
+      creds,
+      "getArtistInfo2",
+      { id, count: 12, includeNotPresent: false },
+    );
+    return data.artistInfo2 ?? {};
   },
 
   async getAlbum(creds: SubsonicCredentials, id: string) {

@@ -48,6 +48,17 @@ export interface SubsonicAlbum {
   playCount?: number;
 }
 
+/** getArtistInfo2: biography and similar artists (Navidrome gets these from Last.fm). */
+export interface SubsonicArtistInfo2 {
+  biography?: string;
+  musicBrainzId?: string;
+  lastFmUrl?: string;
+  smallImageUrl?: string;
+  mediumImageUrl?: string;
+  largeImageUrl?: string;
+  similarArtist?: SubsonicArtistIndexEntry[];
+}
+
 export interface SubsonicArtistDetail extends SubsonicArtistIndexEntry {
   album?: SubsonicAlbum[];
   biography?: string;

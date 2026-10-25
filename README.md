@@ -11,6 +11,8 @@ Built for personal/homelab use on Linux (developed on EndeavourOS / KDE Plasma).
 - **Browsing:** Home rows (Recently Played, Recently Added, Most Played, Random),
   Artists with A–Z jump bar, Albums with sorting, album/artist pages, Favorites,
   Your Library, live search across songs/albums/artists
+- **Artist info:** Last.fm biography (with "Read more" opening in your
+  browser) and similar artists from your library on each artist page
 - **Playback:** play/pause, prev/next, seek, shuffle, repeat (off/all/one),
   volume, queue panel with click-to-jump and drag-to-reorder, full-screen
   Now Playing view
