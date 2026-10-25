@@ -29,6 +29,7 @@ pub fn run() {
       audio::audio_set_volume,
       audio::audio_seek,
       audio::audio_set_equalizer,
+      audio::audio_set_replaygain,
       secrets::secret_get,
       secrets::secret_set,
       secrets::secret_delete,

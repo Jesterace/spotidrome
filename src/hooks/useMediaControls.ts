@@ -97,7 +97,10 @@ export function useMediaControls() {
         const mode = useSettingsStore.getState().trackNotifications;
         // Repeat-one loops reload the same track; only notify for a new one.
         const notify =
-          trackChanged && mode !== "off" && (mode === "always" || !document.hasFocus());
+          trackChanged &&
+          state.isPlaying &&
+          mode !== "off" &&
+          (mode === "always" || !document.hasFocus());
         call("media_set_track", {
           track: {
             title: track.title,

@@ -4,15 +4,19 @@ const STORAGE_KEY = "spotidrome.settings";
 
 /** When to show a desktop notification on track change. */
 export type TrackNotificationMode = "off" | "background" | "always";
+/** ReplayGain volume levelling (desktop app only). */
+export type ReplayGainMode = "off" | "track" | "album";
 
 interface StoredSettings {
   scrobbleEnabled: boolean;
   trackNotifications: TrackNotificationMode;
+  replayGain: ReplayGainMode;
 }
 
 const DEFAULTS: StoredSettings = {
   scrobbleEnabled: true,
   trackNotifications: "background",
+  replayGain: "track",
 };
 
 function loadSettings(): StoredSettings {
@@ -32,6 +36,7 @@ function persist(settings: StoredSettings) {
 interface SettingsState extends StoredSettings {
   setScrobbleEnabled: (enabled: boolean) => void;
   setTrackNotifications: (mode: TrackNotificationMode) => void;
+  setReplayGain: (mode: ReplayGainMode) => void;
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => {
@@ -50,6 +55,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       const next = { ...get(), trackNotifications: mode };
       persist(next);
       set({ trackNotifications: mode });
+    },
+
+    setReplayGain: (mode) => {
+      const next = { ...get(), replayGain: mode };
+      persist(next);
+      set({ replayGain: mode });
     },
   };
 });

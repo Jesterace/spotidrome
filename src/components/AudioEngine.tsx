@@ -6,6 +6,8 @@ import { isTauriApp } from "../utils/platformFetch";
 import { useScrobbler } from "../hooks/useScrobbler";
 import { useMediaControls } from "../hooks/useMediaControls";
 import { useEqStore } from "../store/eqStore";
+import { useSettingsStore } from "../store/settingsStore";
+import { usePlayerPersistence } from "../hooks/usePlayerPersistence";
 
 /**
  * Owns audio playback and keeps it in sync with playerStore. Mounted once
@@ -23,6 +25,7 @@ import { useEqStore } from "../store/eqStore";
 export default function AudioEngine() {
   useScrobbler();
   useMediaControls();
+  usePlayerPersistence();
   return isTauriApp() ? <NativeAudioEngine /> : <WebAudioEngine />;
 }
 
@@ -55,8 +58,14 @@ function NativeAudioEngine() {
       ),
       import("@tauri-apps/api/event").then(({ listen }) =>
         listen<number>("audio://duration", (e) => {
-          if (e.payload > 0) consecutiveLoadFailures.current = 0;
-          usePlayerStore.getState().setDuration(e.payload);
+          const store = usePlayerStore.getState();
+          store.setDuration(e.payload);
+          if (e.payload > 0) {
+            consecutiveLoadFailures.current = 0;
+            // Track has loaded: jump to a restored/pre-chosen position.
+            const resumeAt = store.consumeResume();
+            if (resumeAt !== null) store.requestSeek(Math.min(resumeAt, e.payload));
+          }
         }),
       ),
       import("@tauri-apps/api/event").then(({ listen }) =>
@@ -100,6 +109,8 @@ function NativeAudioEngine() {
   // (repeat-one loop, replay after the queue finished).
   useEffect(() => {
     if (!credentials || !currentTrack) return;
+    // A restored queue (or a finished one) stays unloaded until Play.
+    if (usePlayerStore.getState().trackFinished) return;
 
     (async () => {
       const { invoke } = await import("@tauri-apps/api/core");
@@ -131,6 +142,14 @@ function NativeAudioEngine() {
       invoke("audio_set_equalizer", { enabled: eqEnabled, gains: eqGains }),
     );
   }, [eqEnabled, eqGains]);
+
+  // ReplayGain mode: applied at startup and whenever the setting changes.
+  const replayGain = useSettingsStore((s) => s.replayGain);
+  useEffect(() => {
+    import("@tauri-apps/api/core").then(({ invoke }) =>
+      invoke("audio_set_replaygain", { mode: replayGain }),
+    );
+  }, [replayGain]);
 
   // Stop mpv when the queue is cleared (e.g. logout) ...
   useEffect(() => {
@@ -191,6 +210,7 @@ function WebAudioEngine() {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !credentials || !currentTrack) return;
+    if (usePlayerStore.getState().trackFinished) return;
 
     audio.src = getStreamUrl(credentials, currentTrack.id);
     audio.currentTime = 0;
@@ -242,7 +262,12 @@ function WebAudioEngine() {
     <audio
       ref={audioRef}
       onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-      onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+      onLoadedMetadata={(e) => {
+        const duration = e.currentTarget.duration || 0;
+        setDuration(duration);
+        const resumeAt = usePlayerStore.getState().consumeResume();
+        if (resumeAt !== null) usePlayerStore.getState().requestSeek(Math.min(resumeAt, duration || resumeAt));
+      }}
       onEnded={() => next(true)}
       preload="auto"
     />

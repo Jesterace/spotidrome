@@ -16,6 +16,8 @@ Built for personal/homelab use on Linux (developed on EndeavourOS / KDE Plasma).
   Now Playing view
 - **10-band equalizer** (31 Hz–16 kHz, ±12 dB) with presets, applied as an mpv
   audio filter with automatic pre-gain so boosts don't clip
+- **Volume levelling:** ReplayGain per song or per album (from the files'
+  tags; untagged files play unchanged)
 - **Lyrics:** synced and plain lyrics from Navidrome, with an LRCLIB fallback;
   active-line tracking and click-to-seek on timed lines
 - **Scrobbling:** "now playing" when a track starts; a play is counted after half
@@ -27,6 +29,8 @@ Built for personal/homelab use on Linux (developed on EndeavourOS / KDE Plasma).
 - **Desktop integration:** keyboard media keys and Plasma's media widget
   (MPRIS), plus a track-change notification with cover art (Off / in the
   background / always, set in Settings)
+- **Picks up where you left off:** the queue, position, shuffle/repeat and
+  volume are restored on launch (paused, ready to resume)
 - **Single instance:** launching it again highlights the running window instead
   of starting a second copy
 - **Secure login:** the password is stored in the system keyring (KWallet /

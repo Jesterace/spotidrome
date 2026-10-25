@@ -1,6 +1,10 @@
 import { useAuthStore } from "../store/authStore";
 import { useThemeStore, type Theme } from "../store/themeStore";
-import { useSettingsStore, type TrackNotificationMode } from "../store/settingsStore";
+import {
+  useSettingsStore,
+  type ReplayGainMode,
+  type TrackNotificationMode,
+} from "../store/settingsStore";
 import { isTauriApp } from "../utils/platformFetch";
 
 const BUILD_TIME_LABEL = new Date(__BUILD_TIME__).toLocaleString(undefined, {
@@ -24,6 +28,8 @@ export default function Settings() {
   const setScrobbleEnabled = useSettingsStore((s) => s.setScrobbleEnabled);
   const trackNotifications = useSettingsStore((s) => s.trackNotifications);
   const setTrackNotifications = useSettingsStore((s) => s.setTrackNotifications);
+  const replayGain = useSettingsStore((s) => s.replayGain);
+  const setReplayGain = useSettingsStore((s) => s.setReplayGain);
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-8 pt-6 sm:px-8">
@@ -90,6 +96,23 @@ export default function Settings() {
             >
               <option value="background">When SpotiDrome is in the background</option>
               <option value="always">Always</option>
+              <option value="off">Off</option>
+            </select>
+          </Row>
+        )}
+        {isTauriApp() && (
+          <Row
+            label="Volume levelling (ReplayGain)"
+            description="Evens out loudness using ReplayGain tags in your files. Files without tags play unchanged."
+          >
+            <select
+              value={replayGain}
+              onChange={(e) => setReplayGain(e.target.value as ReplayGainMode)}
+              aria-label="Volume levelling (ReplayGain)"
+              className="rounded-md border border-border bg-panel-raised px-2 py-1.5 text-sm text-text-primary outline-none focus:border-spotify-green"
+            >
+              <option value="track">Per song</option>
+              <option value="album">Per album</option>
               <option value="off">Off</option>
             </select>
           </Row>

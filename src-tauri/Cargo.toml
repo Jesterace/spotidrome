@@ -1,6 +1,6 @@
 [package]
 name = "spotidrome"
-version = "0.6.0"
+version = "0.7.1"
 description = "Spotify-style desktop client for Navidrome"
 authors = ["Jesterace"]
 repository = "https://github.com/Jesterace/spotidrome"

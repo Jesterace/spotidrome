@@ -25,6 +25,8 @@ enum AudioCommand {
   Seek(f64),
   /// mpv audio-filter string; empty clears all filters.
   SetEqualizer(String),
+  /// mpv `replaygain` mode: "no", "track" or "album".
+  SetReplayGain(&'static str),
 }
 
 /// Centre frequencies (Hz) of the 10 equalizer bands, matching the frontend.
@@ -239,13 +241,17 @@ fn audio_thread(app: AppHandle, receiver: mpsc::Receiver<AudioCommand>) {
     }
   };
 
-  // Remembered so a restarted mpv gets the same equalizer.
+  // Remembered so a restarted mpv gets the same equalizer and ReplayGain mode.
   let mut current_af = String::new();
+  let mut current_replaygain: &'static str = "no";
 
   while let Ok(command) = receiver.recv() {
     let is_play = matches!(command, AudioCommand::Play(_));
     if let AudioCommand::SetEqualizer(af) = &command {
       current_af = af.clone();
+    }
+    if let AudioCommand::SetReplayGain(mode) = &command {
+      current_replaygain = *mode;
     }
     let payload = match command {
       AudioCommand::Play(url) => json!(["loadfile", url, "replace"]),
@@ -257,9 +263,10 @@ fn audio_thread(app: AppHandle, receiver: mpsc::Receiver<AudioCommand>) {
       }
       AudioCommand::Seek(seconds) => json!(["seek", seconds.max(0.0), "absolute", "exact"]),
       AudioCommand::SetEqualizer(af) => json!(["set_property", "af", af]),
+      AudioCommand::SetReplayGain(mode) => json!(["set_property", "replaygain", mode]),
     };
 
-    if let Err(error) = send_reviving(&mut backend, &app, payload, &current_af) {
+    if let Err(error) = send_reviving(&mut backend, &app, payload, &current_af, current_replaygain) {
       // A Play that can't reach mpv must fail like a bad track so the UI
       // reacts (skip or stop) instead of showing playback that isn't
       // happening.
@@ -277,6 +284,7 @@ fn send_reviving(
   app: &AppHandle,
   payload: Value,
   current_af: &str,
+  current_replaygain: &str,
 ) -> Result<(), String> {
   if let Some(existing) = backend.as_mut() {
     if existing.send(payload.clone()).is_ok() {
@@ -287,6 +295,9 @@ fn send_reviving(
   let mut fresh = MpvBackend::start(app.clone())?;
   if !current_af.is_empty() {
     fresh.send(json!(["set_property", "af", current_af]))?;
+  }
+  if current_replaygain != "no" {
+    fresh.send(json!(["set_property", "replaygain", current_replaygain]))?;
   }
   fresh.send(payload)?;
   *backend = Some(fresh);
@@ -327,6 +338,18 @@ pub fn audio_set_volume(state: State<AudioPlayer>, level: f32) {
 #[tauri::command]
 pub fn audio_seek(state: State<AudioPlayer>, seconds: f64) {
   let _ = state.sender.send(AudioCommand::Seek(seconds));
+}
+
+/// ReplayGain volume levelling from the files' tags: "off", "track" or
+/// "album". mpv also lowers the gain where needed to avoid clipping.
+#[tauri::command]
+pub fn audio_set_replaygain(state: State<AudioPlayer>, mode: String) {
+  let mode = match mode.as_str() {
+    "track" => "track",
+    "album" => "album",
+    _ => "no",
+  };
+  let _ = state.sender.send(AudioCommand::SetReplayGain(mode));
 }
 
 /// `gains` are dB values for the 10 bands in `EQ_FREQUENCIES` order.
