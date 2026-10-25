@@ -14,14 +14,23 @@ function toQueueItems(songs: SubsonicSong[]): QueueItem[] {
   }));
 }
 
-function shuffleFrom(items: QueueItem[], fromIndex: number): QueueItem[] {
-  const head = items.slice(0, fromIndex + 1);
-  const tail = items.slice(fromIndex + 1);
-  for (let i = tail.length - 1; i > 0; i--) {
+function shuffled<T>(items: T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [tail[i], tail[j]] = [tail[j], tail[i]];
+    [out[i], out[j]] = [out[j], out[i]];
   }
-  return [...head, ...tail];
+  return out;
+}
+
+/**
+ * Shuffles the whole queue. The track at `keepIndex` (if valid) goes first so
+ * it keeps playing; every other track, including ones before it, is shuffled
+ * in after it.
+ */
+function shuffleAround(items: QueueItem[], keepIndex: number): QueueItem[] {
+  if (keepIndex < 0 || keepIndex >= items.length) return shuffled(items);
+  return [items[keepIndex], ...shuffled(items.filter((_, i) => i !== keepIndex))];
 }
 
 interface PlayerState {
@@ -36,16 +45,33 @@ interface PlayerState {
   duration: number;
   isQueueOpen: boolean;
   isNowPlayingOpen: boolean;
-  /** Bumped whenever the current track should (re)load from the top, e.g. repeat-one loop. */
+  /** Set to a position (seconds) to seek the current track; cleared once handled. */
   seekRequest: number | null;
+  /**
+   * Bumped whenever the current track must (re)load from the start: a new
+   * track, a repeat-one loop, repeat-all on a one-song queue, or replaying
+   * after the queue finished. The audio engines reload when it changes.
+   */
+  playToken: number;
+  /**
+   * True when playback stopped on its own (queue ran out, or the track failed
+   * to load). The audio backend has nothing loaded then, so Play reloads it.
+   */
+  trackFinished: boolean;
 
   currentTrack: () => QueueItem | undefined;
 
   playQueue: (songs: SubsonicSong[], startIndex: number) => void;
+  /** Turns shuffle on and plays the songs in a fully random order. */
+  playShuffled: (songs: SubsonicSong[]) => void;
   addToQueue: (song: SubsonicSong) => void;
   togglePlay: () => void;
   play: () => void;
   pause: () => void;
+  /** Playback stopped by itself (end of queue / load failure). */
+  markStopped: () => void;
+  /** Clears the queue and playback state (used on logout). */
+  reset: () => void;
   next: (auto?: boolean) => void;
   prev: () => void;
   jumpTo: (queueIndex: number) => void;
@@ -76,6 +102,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   isQueueOpen: false,
   isNowPlayingOpen: false,
   seekRequest: null,
+  playToken: 0,
+  trackFinished: false,
 
   currentTrack: () => {
     const { queue, currentIndex } = get();
@@ -84,14 +112,30 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   playQueue: (songs, startIndex) => {
     const original = toQueueItems(songs);
-    const { shuffle } = get();
-    const queue = shuffle ? shuffleFrom(original, startIndex) : original;
+    const { shuffle, playToken } = get();
     set({
       originalQueue: original,
-      queue,
-      currentIndex: startIndex,
+      queue: shuffle ? shuffleAround(original, startIndex) : original,
+      currentIndex: shuffle ? 0 : startIndex,
       isPlaying: true,
       currentTime: 0,
+      trackFinished: false,
+      playToken: playToken + 1,
+    });
+  },
+
+  playShuffled: (songs) => {
+    if (songs.length === 0) return;
+    const original = toQueueItems(songs);
+    set({
+      shuffle: true,
+      originalQueue: original,
+      queue: shuffled(original),
+      currentIndex: 0,
+      isPlaying: true,
+      currentTime: 0,
+      trackFinished: false,
+      playToken: get().playToken + 1,
     });
   },
 
@@ -103,16 +147,43 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }));
   },
 
-  togglePlay: () => set((s) => ({ isPlaying: !s.isPlaying })),
-  play: () => set({ isPlaying: true }),
+  togglePlay: () => {
+    if (get().isPlaying) get().pause();
+    else get().play();
+  },
+  play: () => {
+    const { trackFinished, currentIndex, playToken } = get();
+    if (trackFinished && currentIndex >= 0) {
+      // Nothing is loaded in the backend any more; start the track again.
+      set({ isPlaying: true, trackFinished: false, currentTime: 0, playToken: playToken + 1 });
+      return;
+    }
+    set({ isPlaying: true });
+  },
   pause: () => set({ isPlaying: false }),
+  markStopped: () => set({ isPlaying: false, trackFinished: true }),
+  reset: () =>
+    set({
+      originalQueue: [],
+      queue: [],
+      currentIndex: -1,
+      isPlaying: false,
+      currentTime: 0,
+      duration: 0,
+      seekRequest: null,
+      trackFinished: false,
+      isNowPlayingOpen: false,
+      playToken: get().playToken + 1,
+    }),
 
   next: (auto = false) => {
-    const { queue, currentIndex, repeat } = get();
+    const { queue, currentIndex, repeat, playToken } = get();
     if (queue.length === 0) return;
 
     if (auto && repeat === "one") {
-      set({ seekRequest: 0 });
+      // The finished track is unloaded by the backend, so reload it rather
+      // than seeking back to 0.
+      set({ isPlaying: true, currentTime: 0, trackFinished: false, playToken: playToken + 1 });
       return;
     }
 
@@ -121,32 +192,54 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       if (repeat === "all") {
         nextIndex = 0;
       } else if (auto) {
-        set({ isPlaying: false });
+        set({ isPlaying: false, trackFinished: true });
         return;
       } else {
         return;
       }
     }
-    set({ currentIndex: nextIndex, isPlaying: true, currentTime: 0 });
+    set({
+      currentIndex: nextIndex,
+      isPlaying: true,
+      currentTime: 0,
+      trackFinished: false,
+      playToken: playToken + 1,
+    });
   },
 
   prev: () => {
-    const { queue, currentIndex, repeat } = get();
+    const { queue, currentIndex, repeat, playToken, trackFinished } = get();
     if (queue.length === 0) return;
     let prevIndex = currentIndex - 1;
     if (prevIndex < 0) {
       if (repeat === "all") {
         prevIndex = queue.length - 1;
+      } else if (trackFinished) {
+        // Track already ended and was unloaded; restart it instead of seeking.
+        set({ isPlaying: true, currentTime: 0, trackFinished: false, playToken: playToken + 1 });
+        return;
       } else {
         set({ seekRequest: 0 });
         return;
       }
     }
-    set({ currentIndex: prevIndex, isPlaying: true, currentTime: 0 });
+    set({
+      currentIndex: prevIndex,
+      isPlaying: true,
+      currentTime: 0,
+      trackFinished: false,
+      playToken: playToken + 1,
+    });
   },
 
   jumpTo: (queueIndex) => {
-    set({ currentIndex: queueIndex, isPlaying: true, currentTime: 0 });
+    set({
+      currentIndex: queueIndex,
+      isPlaying: true,
+      currentTime: 0,
+      trackFinished: false,
+      playToken: get().playToken + 1,
+    });
   },
 
   removeFromQueue: (queueId) => {
@@ -157,10 +250,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     let newIndex = currentIndex;
     if (removedIndex < currentIndex) newIndex -= 1;
     else if (removedIndex === currentIndex) newIndex = Math.min(newIndex, newQueue.length - 1);
+    const removedCurrent = removedIndex === currentIndex;
     set({
       queue: newQueue,
       originalQueue: get().originalQueue.filter((q) => q.queueId !== queueId),
       currentIndex: newIndex,
+      ...(removedCurrent ? { trackFinished: false, currentTime: 0 } : {}),
+      ...(newQueue.length === 0 ? { isPlaying: false } : {}),
     });
   },
 
@@ -199,8 +295,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const { shuffle, queue, originalQueue, currentIndex } = get();
     const current = queue[currentIndex];
     if (!shuffle) {
-      const idx = currentIndex >= 0 ? currentIndex : 0;
-      set({ shuffle: true, queue: shuffleFrom(queue, idx) });
+      // Current track stays put (moved to the front); everything else,
+      // including tracks before it, is shuffled in after it.
+      set({
+        shuffle: true,
+        queue: shuffleAround(queue, currentIndex),
+        currentIndex: currentIndex >= 0 ? 0 : currentIndex,
+      });
     } else {
       const restoredIndex = current
         ? originalQueue.findIndex((q) => q.queueId === current.queueId)

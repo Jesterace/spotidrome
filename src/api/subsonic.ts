@@ -123,6 +123,19 @@ async function request<T extends Record<string, unknown>>(
   return envelope as unknown as T;
 }
 
+// Media URLs (cover art, streams) reuse one salt/token per login so the same
+// image or track always gets the same URL. A fresh salt on every render would
+// make <img> tags re-download cover art each time the player bar updates.
+let mediaAuthCache: { key: string; params: URLSearchParams } | null = null;
+
+function mediaAuthParams(creds: SubsonicCredentials): URLSearchParams {
+  const key = `${creds.username}\u0000${creds.password}`;
+  if (!mediaAuthCache || mediaAuthCache.key !== key) {
+    mediaAuthCache = { key, params: authParams(creds) };
+  }
+  return new URLSearchParams(mediaAuthCache.params);
+}
+
 /** Build a direct (non-JSON) media URL, e.g. for <img> / <audio> src. */
 function mediaUrl(
   creds: SubsonicCredentials,
@@ -130,7 +143,7 @@ function mediaUrl(
   params: Record<string, string | number | undefined> = {},
   direct = false,
 ): string {
-  const query = authParams(creds);
+  const query = mediaAuthParams(creds);
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined) continue;
     query.append(key, String(value));

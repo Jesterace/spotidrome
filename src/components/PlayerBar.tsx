@@ -129,7 +129,7 @@ export default function PlayerBar() {
             max={duration || 0}
             step={0.1}
             value={Math.min(currentTime, duration || 0)}
-            onChange={requestSeek}
+            onCommit={requestSeek}
             disabled={!currentTrack}
             className="flex-1"
             ariaLabel="Seek"

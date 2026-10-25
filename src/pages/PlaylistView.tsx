@@ -16,6 +16,7 @@ export default function PlaylistView() {
   const credentials = useCredentials();
   const navigate = useNavigate();
   const playQueue = usePlayerStore((s) => s.playQueue);
+  const playShuffled = usePlayerStore((s) => s.playShuffled);
   const removePlaylist = usePlaylistStore((s) => s.deletePlaylist);
 
   const [playlist, setPlaylist] = useState<SubsonicPlaylistWithSongs | null>(null);
@@ -63,8 +64,7 @@ export default function PlaylistView() {
     if (songs.length) playQueue(songs, 0);
   }
   function handleShuffle() {
-    if (!songs.length) return;
-    playQueue(songs, Math.floor(Math.random() * songs.length));
+    playShuffled(songs);
   }
 
   return (

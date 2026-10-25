@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { SubsonicCredentials } from "../api/subsonic";
+import { usePlayerStore } from "./playerStore";
 
 // This is a homelab tool for personal/local network use, so we intentionally
 // store the server URL, username, and password in plaintext in localStorage
@@ -35,6 +36,8 @@ export const useAuthStore = create<AuthState>((set) => {
       set({ credentials: creds, isConfigured: true });
     },
     logout: () => {
+      // Stop playback and drop the old server's queue before leaving.
+      usePlayerStore.getState().reset();
       localStorage.removeItem(STORAGE_KEY);
       set({ credentials: null, isConfigured: false });
     },
