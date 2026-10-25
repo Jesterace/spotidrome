@@ -1,7 +1,26 @@
+# SpotiDrome Flatpak, built entirely from source.
+#
+# Build and install (from this flatpak/ folder):
+#   flatpak-builder --user --install --install-deps-from=flathub --force-clean \
+#     build-dir org.spotidrome.app.yml
+#
+# Notes:
+# - GNOME 51 is the last GNOME runtime that ships webkit2gtk-4.1 (what Tauri 2
+#   uses on Linux); it is supported until about September 2027.
+# - mpv is bundled, built audio-only (no video outputs), with the minimum it
+#   needs: libass, libplacebo and FFmpeg. Module versions follow Flathub's
+#   io.mpv.Mpv recipe.
+# - The app module downloads npm/cargo packages during the build
+#   (--share=network). Fine for local builds; Flathub would need offline
+#   sources generated with flatpak-builder-tools instead.
+
 app-id: org.spotidrome.app
-runtime: org.freedesktop.Platform
-runtime-version: '25.08'
-sdk: org.freedesktop.Sdk
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node24
 command: spotidrome
 
 finish-args:
@@ -9,33 +28,136 @@ finish-args:
   - --share=ipc
   - --socket=wayland
   - --socket=fallback-x11
-  - --socket=pulseaudio
-  - --socket=session-bus
   - --device=dri
+  # Audio: PipeWire directly, with PulseAudio as fallback.
+  - --socket=pulseaudio
+  - --filesystem=xdg-run/pipewire-0:ro
+  # Password storage in KWallet / GNOME Keyring.
+  - --talk-name=org.freedesktop.secrets
+  # Track-change notifications.
+  - --talk-name=org.freedesktop.Notifications
+  # Media keys / Plasma media widget (MPRIS).
+  - --own-name=org.mpris.MediaPlayer2.spotidrome
+  - --own-name=org.mpris.MediaPlayer2.spotidrome.*
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+  - /share/doc
+  - '*.la'
+  - '*.a'
 
 modules:
+  # ---- mpv and its required libraries (audio-only build) ----
+
+  - name: libass
+    config-opts:
+      - --disable-static
+      - --enable-harfbuzz
+      - --enable-fontconfig
+    sources:
+      - type: git
+        url: https://github.com/libass/libass.git
+        tag: 0.17.5
+        commit: 4a05d8127f525943ebf45fdc6497c9e665947f0d
+
+  - name: ffmpeg
+    config-opts:
+      - --disable-debug
+      - --disable-doc
+      - --disable-static
+      - --enable-shared
+      - --disable-programs
+      - --enable-gnutls
+    sources:
+      - type: git
+        url: https://github.com/FFmpeg/FFmpeg.git
+        tag: n9.0.1
+        commit: bf1b838f2ab88b4f8fd83443325c782ea0e0f7fa
+
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Dvulkan=disabled
+      - -Dopengl=disabled
+      - -Dshaderc=disabled
+      - -Dglslang=disabled
+      - -Ddemos=false
+    sources:
+      - type: git
+        url: https://github.com/haasn/libplacebo.git
+        tag: v7.360.1
+        commit: cee9b076f2c63104ccfd497fa79c39a867293ec4
+
+  - name: mpv
+    buildsystem: meson
+    config-opts:
+      - -Dbuild-date=false
+      - -Dwerror=false
+      - -Dcplayer=true
+      - -Dlibmpv=false
+      - -Dmanpage-build=disabled
+      # audio outputs
+      - -Dpipewire=enabled
+      - -Dpulse=enabled
+      - -Dalsa=enabled
+      # no video, scripting or disc support needed
+      - -Dx11=disabled
+      - -Dwayland=disabled
+      - -Dgl=disabled
+      - -Dvulkan=disabled
+      - -Degl=disabled
+      - -Ddrm=disabled
+      - -Dgbm=disabled
+      - -Dvaapi=disabled
+      - -Dvdpau=disabled
+      - -Dxv=disabled
+      - -Dlua=disabled
+      - -Djavascript=disabled
+      - -Dlibbluray=disabled
+      - -Ddvdnav=disabled
+      - -Dcdda=disabled
+      - -Duchardet=disabled
+      - -Drubberband=disabled
+      - -Dlcms2=disabled
+      - -Dlibarchive=disabled
+      - -Dzimg=disabled
+      - -Djpeg=disabled
+      - -Dvapoursynth=disabled
+    sources:
+      - type: git
+        url: https://github.com/mpv-player/mpv.git
+        tag: v0.41.0
+        commit: 41f6a645068483470267271e1d09966ca3b9f413
+
+  # ---- SpotiDrome itself ----
+
   - name: spotidrome
     buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node24/bin
+      env:
+        CARGO_HOME: /run/build/spotidrome/.cargo-home
+        npm_config_cache: /run/build/spotidrome/.npm-cache
+      build-args:
+        - --share=network
     build-commands:
-      # The AppDir already has every shared library SpotiDrome needs
-      # (webkit2gtk, gtk3, etc.) collected next to the binary by Tauri's
-      # AppImage bundler — reuse that instead of rebuilding WebKitGTK from
-      # source inside the Flatpak sandbox, which would take hours.
-      - mkdir -p /app/bin /app/lib /app/share
-      - cp -r appdir/usr/bin/. /app/bin/
-      - cp -r appdir/usr/lib/. /app/lib/
-      - cp -r appdir/usr/lib64/. /app/lib/
-      - cp -r appdir/usr/share/icons /app/share/
-      - install -Dm755 appdir/usr/bin/spotidrome /app/bin/spotidrome
-      - install -Dm644 desktop-file /app/share/applications/org.spotidrome.app.desktop
-      - install -Dm644 icon /app/share/icons/hicolor/128x128/apps/org.spotidrome.app.png
+      - npm ci
+      # Builds the web UI (npm run build) and the Rust app, no packages.
+      - npx tauri build --no-bundle
+      - install -Dm755 src-tauri/target/release/spotidrome /app/bin/spotidrome
+      - install -Dm644 flatpak/org.spotidrome.app.desktop /app/share/applications/org.spotidrome.app.desktop
+      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/org.spotidrome.app.png
+      - install -Dm644 src-tauri/icons/32x32.png /app/share/icons/hicolor/32x32/apps/org.spotidrome.app.png
     sources:
       - type: dir
-        path: ../src-tauri/target/release/bundle/appimage/SpotiDrome.AppDir
-        dest: appdir
-      - type: file
-        path: org.spotidrome.app.desktop
-        dest-filename: desktop-file
-      - type: file
-        path: ../src-tauri/icons/128x128.png
-        dest-filename: icon
+        path: ..
+        skip:
+          - node_modules
+          - dist
+          - src-tauri/target
+          - src-tauri/gen
+          - flatpak/build-dir
+          - flatpak/.flatpak-builder
+          - .git

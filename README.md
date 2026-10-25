@@ -121,8 +121,12 @@ music.example.com {
 
 - No admin features, transcoding settings, offline downloads or multi-user
   management.
-- The Flatpak recipe in `flatpak/` doesn't bundle mpv or grant PipeWire access
-  yet, so a Flatpak build has no sound.
+- The Flatpak (`flatpak/org.spotidrome.app.yml`) builds everything from source
+  on the GNOME 51 runtime, with an audio-only mpv bundled. GNOME 51 is the last
+  runtime with webkit2gtk-4.1 (supported until about September 2027). It
+  downloads npm/cargo packages during the build, so it's for local builds, not
+  Flathub as-is. Build it from the `flatpak/` folder with:
+  `flatpak-builder --user --install --install-deps-from=flathub --force-clean build-dir org.spotidrome.app.yml`
 
 ## Project structure
 
