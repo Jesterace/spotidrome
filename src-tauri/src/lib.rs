@@ -1,6 +1,7 @@
 use tauri::Manager;
 
 mod audio;
+mod media;
 mod secrets;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -31,9 +32,13 @@ pub fn run() {
       secrets::secret_get,
       secrets::secret_set,
       secrets::secret_delete,
+      media::media_set_track,
+      media::media_set_playback,
+      media::media_clear,
     ])
     .setup(|app| {
       app.manage(audio::init(app.handle().clone()));
+      app.manage(media::init(app.handle().clone()));
 
       if cfg!(debug_assertions) {
         app.handle().plugin(

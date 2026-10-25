@@ -1,6 +1,6 @@
 [package]
 name = "spotidrome"
-version = "0.5.1"
+version = "0.6.0"
 description = "Spotify-style desktop client for Navidrome"
 authors = ["Jesterace"]
 repository = "https://github.com/Jesterace/spotidrome"
@@ -26,5 +26,11 @@ tauri-plugin-http = "2"
 tauri-plugin-single-instance = "2"
 # Password storage in KWallet / GNOME Keyring (Secret Service API).
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+# MPRIS media controls (media keys, Plasma media widget).
+souvlaki = "0.8"
+# Track-change desktop notifications.
+notify-rust = "4"
+# Downloads cover art for MPRIS and notifications.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 libc = "0.2"
 tempfile = "3.10.1"

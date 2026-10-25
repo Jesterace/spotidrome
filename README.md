@@ -24,6 +24,9 @@ Built for personal/homelab use on Linux (developed on EndeavourOS / KDE Plasma).
   collapsed
 - **Keyboard shortcuts:** Space = play/pause, Left/Right = seek 5 s,
   Up/Down = volume (ignored while typing in a text field)
+- **Desktop integration:** keyboard media keys and Plasma's media widget
+  (MPRIS), plus a track-change notification with cover art (Off / in the
+  background / always, set in Settings)
 - **Single instance:** launching it again highlights the running window instead
   of starting a second copy
 - **Secure login:** the password is stored in the system keyring (KWallet /
@@ -121,7 +124,7 @@ music.example.com {
 src/
   api/          subsonic.ts (Subsonic client), lrclib.ts (lyrics fallback + LRC parser)
   store/        Zustand stores: auth, player, library, playlists, equalizer, settings, theme, toasts
-  hooks/        useScrobbler, useKeyboardShortcuts, useCredentials, useDebouncedValue
+  hooks/        useScrobbler, useMediaControls, useKeyboardShortcuts, useCredentials, useDebouncedValue
   components/   AppShell, Sidebar, PlayerBar, AudioEngine, QueuePanel, EqualizerPanel,
                 NowPlayingView, LyricsPanel, TrackList, Toasts, ...
   pages/        Home, Search, Artists, Albums, AlbumView, ArtistView, Favorites,
@@ -130,5 +133,6 @@ src/
 src-tauri/src/
   audio.rs      mpv process + JSON IPC (playback, seeking, volume, equalizer)
   secrets.rs    keyring access (password storage)
+  media.rs      MPRIS media controls + track-change notifications
   lib.rs        Tauri setup, single-instance plugin, command registration
 ```

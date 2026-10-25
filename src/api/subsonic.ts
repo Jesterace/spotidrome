@@ -161,6 +161,16 @@ export function getCoverArtUrl(
   return mediaUrl(creds, "getCoverArt", { id: coverArt, size });
 }
 
+/** Absolute cover-art URL for native code (MPRIS, notifications), even in dev. */
+export function getDirectCoverArtUrl(
+  creds: SubsonicCredentials,
+  coverArt: string | undefined,
+  size = 300,
+): string | undefined {
+  if (!coverArt) return undefined;
+  return mediaUrl(creds, "getCoverArt", { id: coverArt, size }, true);
+}
+
 export function getStreamUrl(
   creds: SubsonicCredentials,
   songId: string,

@@ -4,6 +4,7 @@ import { usePlayerStore } from "../store/playerStore";
 import { getDirectStreamUrl, getStreamUrl } from "../api/subsonic";
 import { isTauriApp } from "../utils/platformFetch";
 import { useScrobbler } from "../hooks/useScrobbler";
+import { useMediaControls } from "../hooks/useMediaControls";
 import { useEqStore } from "../store/eqStore";
 
 /**
@@ -21,6 +22,7 @@ import { useEqStore } from "../store/eqStore";
  */
 export default function AudioEngine() {
   useScrobbler();
+  useMediaControls();
   return isTauriApp() ? <NativeAudioEngine /> : <WebAudioEngine />;
 }
 

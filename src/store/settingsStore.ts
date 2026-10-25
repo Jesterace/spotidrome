@@ -2,12 +2,17 @@ import { create } from "zustand";
 
 const STORAGE_KEY = "spotidrome.settings";
 
+/** When to show a desktop notification on track change. */
+export type TrackNotificationMode = "off" | "background" | "always";
+
 interface StoredSettings {
   scrobbleEnabled: boolean;
+  trackNotifications: TrackNotificationMode;
 }
 
 const DEFAULTS: StoredSettings = {
   scrobbleEnabled: true,
+  trackNotifications: "background",
 };
 
 function loadSettings(): StoredSettings {
@@ -26,6 +31,7 @@ function persist(settings: StoredSettings) {
 
 interface SettingsState extends StoredSettings {
   setScrobbleEnabled: (enabled: boolean) => void;
+  setTrackNotifications: (mode: TrackNotificationMode) => void;
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => {
@@ -38,6 +44,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       const next = { ...get(), scrobbleEnabled: enabled };
       persist(next);
       set({ scrobbleEnabled: enabled });
+    },
+
+    setTrackNotifications: (mode) => {
+      const next = { ...get(), trackNotifications: mode };
+      persist(next);
+      set({ trackNotifications: mode });
     },
   };
 });

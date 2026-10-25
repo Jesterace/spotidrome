@@ -1,6 +1,7 @@
 import { useAuthStore } from "../store/authStore";
 import { useThemeStore, type Theme } from "../store/themeStore";
-import { useSettingsStore } from "../store/settingsStore";
+import { useSettingsStore, type TrackNotificationMode } from "../store/settingsStore";
+import { isTauriApp } from "../utils/platformFetch";
 
 const BUILD_TIME_LABEL = new Date(__BUILD_TIME__).toLocaleString(undefined, {
   dateStyle: "medium",
@@ -21,6 +22,8 @@ export default function Settings() {
   const setTheme = useThemeStore((s) => s.setTheme);
   const scrobbleEnabled = useSettingsStore((s) => s.scrobbleEnabled);
   const setScrobbleEnabled = useSettingsStore((s) => s.setScrobbleEnabled);
+  const trackNotifications = useSettingsStore((s) => s.trackNotifications);
+  const setTrackNotifications = useSettingsStore((s) => s.setTrackNotifications);
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-8 pt-6 sm:px-8">
@@ -74,6 +77,23 @@ export default function Settings() {
         >
           <Toggle checked={scrobbleEnabled} onChange={setScrobbleEnabled} label="Scrobble plays" />
         </Row>
+        {isTauriApp() && (
+          <Row
+            label="Track change notifications"
+            description="A desktop notification with cover art when a new song starts."
+          >
+            <select
+              value={trackNotifications}
+              onChange={(e) => setTrackNotifications(e.target.value as TrackNotificationMode)}
+              aria-label="Track change notifications"
+              className="rounded-md border border-border bg-panel-raised px-2 py-1.5 text-sm text-text-primary outline-none focus:border-spotify-green"
+            >
+              <option value="background">When SpotiDrome is in the background</option>
+              <option value="always">Always</option>
+              <option value="off">Off</option>
+            </select>
+          </Row>
+        )}
       </Section>
 
       <Section title="About">
