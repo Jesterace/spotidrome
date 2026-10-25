@@ -23,6 +23,35 @@ enum AudioCommand {
   Stop,
   SetVolume(f32),
   Seek(f64),
+  /// mpv audio-filter string; empty clears all filters.
+  SetEqualizer(String),
+}
+
+/// Centre frequencies (Hz) of the 10 equalizer bands, matching the frontend.
+const EQ_FREQUENCIES: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+const EQ_MAX_GAIN_DB: f32 = 12.0;
+
+/// Builds an mpv `af` value: one octave-wide peaking filter per non-flat band,
+/// followed by a pre-gain cut equal to the largest boost so boosted bands
+/// can't push loud tracks into clipping. Returns "" when everything is flat.
+fn equalizer_filter(gains: &[f32]) -> String {
+  let mut filters = Vec::new();
+  let mut max_boost: f32 = 0.0;
+  for (freq, gain) in EQ_FREQUENCIES.iter().zip(gains.iter()) {
+    let gain = if gain.is_finite() { gain.clamp(-EQ_MAX_GAIN_DB, EQ_MAX_GAIN_DB) } else { 0.0 };
+    if gain.abs() < 0.05 {
+      continue;
+    }
+    max_boost = max_boost.max(gain);
+    filters.push(format!("equalizer=f={freq}:t=o:w=1:g={gain:.1}"));
+  }
+  if filters.is_empty() {
+    return String::new();
+  }
+  if max_boost > 0.0 {
+    filters.push(format!("volume={:.1}dB", -max_boost));
+  }
+  format!("lavfi=[{}]", filters.join(","))
 }
 
 /// One persistent mpv process, controlled through its JSON IPC socket.
@@ -210,8 +239,14 @@ fn audio_thread(app: AppHandle, receiver: mpsc::Receiver<AudioCommand>) {
     }
   };
 
+  // Remembered so a restarted mpv gets the same equalizer.
+  let mut current_af = String::new();
+
   while let Ok(command) = receiver.recv() {
     let is_play = matches!(command, AudioCommand::Play(_));
+    if let AudioCommand::SetEqualizer(af) = &command {
+      current_af = af.clone();
+    }
     let payload = match command {
       AudioCommand::Play(url) => json!(["loadfile", url, "replace"]),
       AudioCommand::Pause => json!(["set_property", "pause", true]),
@@ -221,9 +256,10 @@ fn audio_thread(app: AppHandle, receiver: mpsc::Receiver<AudioCommand>) {
         json!(["set_property", "volume", level.clamp(0.0, 1.0) * 100.0])
       }
       AudioCommand::Seek(seconds) => json!(["seek", seconds.max(0.0), "absolute", "exact"]),
+      AudioCommand::SetEqualizer(af) => json!(["set_property", "af", af]),
     };
 
-    if let Err(error) = send_reviving(&mut backend, &app, payload) {
+    if let Err(error) = send_reviving(&mut backend, &app, payload, &current_af) {
       // A Play that can't reach mpv must fail like a bad track so the UI
       // reacts (skip or stop) instead of showing playback that isn't
       // happening.
@@ -235,11 +271,12 @@ fn audio_thread(app: AppHandle, receiver: mpsc::Receiver<AudioCommand>) {
 
 /// Sends one command, replacing mpv with a fresh process if the current one
 /// died. Volume is not carried over; the frontend re-sends it after every
-/// `audio_play`.
+/// `audio_play`. The equalizer is re-applied to the fresh process here.
 fn send_reviving(
   backend: &mut Option<MpvBackend>,
   app: &AppHandle,
   payload: Value,
+  current_af: &str,
 ) -> Result<(), String> {
   if let Some(existing) = backend.as_mut() {
     if existing.send(payload.clone()).is_ok() {
@@ -248,6 +285,9 @@ fn send_reviving(
     *backend = None; // Drop reaps the dead process before the restart.
   }
   let mut fresh = MpvBackend::start(app.clone())?;
+  if !current_af.is_empty() {
+    fresh.send(json!(["set_property", "af", current_af]))?;
+  }
   fresh.send(payload)?;
   *backend = Some(fresh);
   Ok(())
@@ -287,4 +327,11 @@ pub fn audio_set_volume(state: State<AudioPlayer>, level: f32) {
 #[tauri::command]
 pub fn audio_seek(state: State<AudioPlayer>, seconds: f64) {
   let _ = state.sender.send(AudioCommand::Seek(seconds));
+}
+
+/// `gains` are dB values for the 10 bands in `EQ_FREQUENCIES` order.
+#[tauri::command]
+pub fn audio_set_equalizer(state: State<AudioPlayer>, enabled: bool, gains: Vec<f32>) {
+  let af = if enabled { equalizer_filter(&gains) } else { String::new() };
+  let _ = state.sender.send(AudioCommand::SetEqualizer(af));
 }

@@ -4,6 +4,7 @@ import { usePlayerStore } from "../store/playerStore";
 import { getDirectStreamUrl, getStreamUrl } from "../api/subsonic";
 import { isTauriApp } from "../utils/platformFetch";
 import { useScrobbler } from "../hooks/useScrobbler";
+import { useEqStore } from "../store/eqStore";
 
 /**
  * Owns audio playback and keeps it in sync with playerStore. Mounted once
@@ -118,6 +119,16 @@ function NativeAudioEngine() {
       await invoke(isPlaying ? "audio_resume" : "audio_pause");
     })();
   }, [isPlaying, currentTrack, playToken]);
+
+  // Equalizer: applied at startup and whenever it changes. Rust remembers it
+  // and re-applies it if mpv has to be restarted.
+  const eqEnabled = useEqStore((s) => s.enabled);
+  const eqGains = useEqStore((s) => s.gains);
+  useEffect(() => {
+    import("@tauri-apps/api/core").then(({ invoke }) =>
+      invoke("audio_set_equalizer", { enabled: eqEnabled, gains: eqGains }),
+    );
+  }, [eqEnabled, eqGains]);
 
   // Stop mpv when the queue is cleared (e.g. logout) ...
   useEffect(() => {

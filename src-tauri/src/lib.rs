@@ -26,6 +26,7 @@ pub fn run() {
       audio::audio_stop,
       audio::audio_set_volume,
       audio::audio_seek,
+      audio::audio_set_equalizer,
     ])
     .setup(|app| {
       app.manage(audio::init(app.handle().clone()));
