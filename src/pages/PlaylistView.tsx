@@ -10,6 +10,7 @@ import { PlayIcon, ShuffleIcon } from "../components/icons";
 import { usePlayerStore } from "../store/playerStore";
 import { usePlaylistStore } from "../store/playlistStore";
 import { formatDuration } from "../utils/format";
+import { showError } from "../store/toastStore";
 
 export default function PlaylistView() {
   const { id } = useParams<{ id: string }>();
@@ -40,14 +41,24 @@ export default function PlaylistView() {
 
   async function handleRemoveSong(index: number) {
     if (!id) return;
-    await subsonicApi.updatePlaylist(credentials, id, { songIndexesToRemove: [index] });
+    try {
+      await subsonicApi.updatePlaylist(credentials, id, { songIndexesToRemove: [index] });
+    } catch (err) {
+      showError("Couldn't remove the song from this playlist", err);
+      return;
+    }
     load();
   }
 
   async function handleDeletePlaylist() {
     if (!id) return;
     if (!confirm("Delete this playlist? This can't be undone.")) return;
-    await removePlaylist(credentials, id);
+    try {
+      await removePlaylist(credentials, id);
+    } catch (err) {
+      showError("Couldn't delete the playlist", err);
+      return;
+    }
     navigate("/library");
   }
 

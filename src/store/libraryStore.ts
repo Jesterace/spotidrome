@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { subsonicApi, type SubsonicCredentials } from "../api/subsonic";
 import type { SubsonicAlbum, SubsonicSong } from "../types/subsonic";
+import { showError } from "./toastStore";
 
 interface LibraryState {
   starredSongIds: Set<string>;
@@ -34,10 +35,15 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
 
   toggleStarSong: async (creds, song) => {
     const isStarred = get().starredSongIds.has(song.id);
-    if (isStarred) {
-      await subsonicApi.unstar(creds, { id: song.id });
-    } else {
-      await subsonicApi.star(creds, { id: song.id });
+    try {
+      if (isStarred) {
+        await subsonicApi.unstar(creds, { id: song.id });
+      } else {
+        await subsonicApi.star(creds, { id: song.id });
+      }
+    } catch (err) {
+      showError(isStarred ? "Couldn't remove from Your Library" : "Couldn't save to Your Library", err);
+      return;
     }
     set((s) => {
       const ids = new Set(s.starredSongIds);
@@ -55,10 +61,15 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
 
   toggleStarAlbum: async (creds, album) => {
     const isStarred = get().starredAlbumIds.has(album.id);
-    if (isStarred) {
-      await subsonicApi.unstar(creds, { albumId: album.id });
-    } else {
-      await subsonicApi.star(creds, { albumId: album.id });
+    try {
+      if (isStarred) {
+        await subsonicApi.unstar(creds, { albumId: album.id });
+      } else {
+        await subsonicApi.star(creds, { albumId: album.id });
+      }
+    } catch (err) {
+      showError(isStarred ? "Couldn't remove album from Your Library" : "Couldn't save album to Your Library", err);
+      return;
     }
     set((s) => {
       const ids = new Set(s.starredAlbumIds);

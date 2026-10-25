@@ -55,7 +55,8 @@ impl MpvBackend {
         "--force-window=no",
         "--input-terminal=no",
         "--mute=no",
-        "--ao=pipewire",
+        // Try PipeWire first, then PulseAudio, then plain ALSA.
+        "--ao=pipewire,pulse,alsa",
         "--audio-client-name=SpotiDrome",
         "--audio-device=auto",
         "--gapless-audio=yes",

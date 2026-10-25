@@ -9,6 +9,7 @@ import CoverImage from "./CoverImage";
 import { HeartIcon } from "./icons";
 import { formatDuration } from "../utils/format";
 import type { SubsonicSong } from "../types/subsonic";
+import { showError, showInfo } from "../store/toastStore";
 
 interface TrackListProps {
   songs: SubsonicSong[];
@@ -62,10 +63,15 @@ export default function TrackList({
     playQueue(queueSongs ?? songs, index);
   }
 
-  async function handleAddToPlaylist(playlistId: string, song: SubsonicSong) {
-    await subsonicApi.updatePlaylist(credentials, playlistId, { songIdsToAdd: [song.id] });
+  async function handleAddToPlaylist(playlistId: string, playlistName: string, song: SubsonicSong) {
     setOpenMenuIndex(null);
     setSubmenuOpen(false);
+    try {
+      await subsonicApi.updatePlaylist(credentials, playlistId, { songIdsToAdd: [song.id] });
+      showInfo(`Added to ${playlistName}`);
+    } catch (err) {
+      showError(`Couldn't add to ${playlistName}`, err);
+    }
   }
 
   if (songs.length === 0) {
@@ -182,7 +188,7 @@ export default function TrackList({
                             <p className="px-3 py-2 text-xs text-text-faint">No playlists yet</p>
                           )}
                           {playlists.map((p) => (
-                            <MenuItem key={p.id} onClick={() => handleAddToPlaylist(p.id, song)}>
+                            <MenuItem key={p.id} onClick={() => handleAddToPlaylist(p.id, p.name, song)}>
                               {p.name}
                             </MenuItem>
                           ))}

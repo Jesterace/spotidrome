@@ -5,6 +5,7 @@ import PlayerBar from "./PlayerBar";
 import QueuePanel from "./QueuePanel";
 import NowPlayingView from "./NowPlayingView";
 import AudioEngine from "./AudioEngine";
+import Toasts from "./Toasts";
 import { useCredentials } from "../hooks/useCredentials";
 import { useLibraryStore } from "../store/libraryStore";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
@@ -30,6 +31,7 @@ export default function AppShell() {
       <PlayerBar />
       <NowPlayingView />
       <AudioEngine />
+      <Toasts />
     </div>
   );
 }

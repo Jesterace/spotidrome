@@ -5,6 +5,19 @@ mod audio;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
+    // Must be registered first: a second launch hands off to the running app
+    // (bringing its window forward) and exits before starting its own mpv.
+    .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+      if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        // KDE Plasma on Wayland usually refuses to raise a window without an
+        // activation token, so also ask for attention: the taskbar entry
+        // lights up and one click brings SpotiDrome forward.
+        let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+      }
+    }))
     .plugin(tauri_plugin_http::init())
     .invoke_handler(tauri::generate_handler![
       audio::audio_play,
