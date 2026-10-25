@@ -2,6 +2,11 @@ import { useAuthStore } from "../store/authStore";
 import { useThemeStore, type Theme } from "../store/themeStore";
 import { useSettingsStore } from "../store/settingsStore";
 
+const BUILD_TIME_LABEL = new Date(__BUILD_TIME__).toLocaleString(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
 const THEME_OPTIONS: { value: Theme; label: string; swatch: string }[] = [
   { value: "midnight", label: "Midnight", swatch: "#0a0a0a" },
   { value: "dim", label: "Dim", swatch: "#17202a" },
@@ -70,6 +75,15 @@ export default function Settings() {
           <Toggle checked={scrobbleEnabled} onChange={setScrobbleEnabled} label="Scrobble plays" />
         </Row>
       </Section>
+
+      <Section title="About">
+        <Row label="Version">
+          <span className="text-sm text-text-subtle">SpotiDrome v{__APP_VERSION__}</span>
+        </Row>
+        <Row label="Built" description="Changes with every rebuild, so you can tell if you're on the latest copy.">
+          <span className="text-sm text-text-subtle">{BUILD_TIME_LABEL}</span>
+        </Row>
+      </Section>
     </div>
   );
 }
@@ -126,7 +140,7 @@ function Toggle({
       }`}
     >
       <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+        className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
           checked ? "translate-x-[22px]" : "translate-x-0.5"
         }`}
       />
