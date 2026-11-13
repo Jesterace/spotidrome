@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useCredentials } from "../hooks/useCredentials";
 import { subsonicApi } from "../api/subsonic";
 import type { SubsonicAlbum } from "../types/subsonic";
@@ -51,7 +51,10 @@ export default function Albums() {
     };
   }, [credentials]);
 
-  const sortedAlbums = sortAlbums(albums, sortKey, direction);
+  const sortedAlbums = useMemo(
+    () => sortAlbums(albums, sortKey, direction),
+    [albums, sortKey, direction]
+  );
 
   return (
     <div className="px-6 pb-8 pt-6 sm:px-8">
