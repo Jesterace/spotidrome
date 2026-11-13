@@ -103,12 +103,12 @@ export default function TrackList({
           return (
             <tr
               key={song.id + index}
-              onDoubleClick={() => handlePlay(index)}
-              className={`group border-b border-border/50 text-sm transition hover:bg-panel-hover ${
+              onClick={() => handlePlay(index)}
+              className={`group cursor-pointer border-b border-border/50 text-sm transition hover:bg-panel-hover ${
                 isCurrent ? "text-spotify-green" : "text-text-primary"
               }`}
             >
-              <td className="px-3 py-2.5 text-right text-text-subtle">
+              <td className="px-3 py-2.5 text-right text-text-subtle" onClick={stopRowTap}>
                 <button
                   type="button"
                   onClick={() => handlePlay(index)}
@@ -145,7 +145,7 @@ export default function TrackList({
               {showAlbum && (
                 <td className="hidden px-2 py-2.5 text-xs text-text-subtle sm:table-cell">{song.album}</td>
               )}
-              <td className="px-2 py-2.5">
+              <td className="px-2 py-2.5" onClick={stopRowTap}>
                 <button
                   type="button"
                   onClick={() => toggleStarSong(credentials, song)}
@@ -160,7 +160,7 @@ export default function TrackList({
               <td className="px-3 py-2.5 text-right text-text-subtle">
                 {formatDuration(song.duration)}
               </td>
-              <td className="relative px-2 py-2.5">
+              <td className="relative px-2 py-2.5" onClick={stopRowTap}>
                 <button
                   type="button"
                   onClick={() => {
@@ -233,7 +233,7 @@ export default function TrackList({
                 )}
               </td>
               {isTauriApp() && (
-                <td className="px-1 py-2.5 text-text-subtle" title={offline?.error}>
+                <td className="px-1 py-2.5 text-text-subtle" title={offline?.error} onClick={stopRowTap}>
                   {offline?.status === "downloading" ? (
                     <LoaderCircle className="h-4 w-4 animate-spin" />
                   ) : offline?.status === "downloaded" ? (
@@ -256,6 +256,11 @@ export default function TrackList({
       </tbody>
     </table>
   );
+}
+
+/** Keeps taps on a row's action controls from also starting playback via the row's onClick. */
+function stopRowTap(e: React.MouseEvent) {
+  e.stopPropagation();
 }
 
 function MenuItem({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
