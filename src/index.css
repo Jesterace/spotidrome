@@ -82,11 +82,6 @@ body {
   table {
     table-layout: fixed;
   }
-
-  th:nth-child(n + 4),
-  td:nth-child(n + 4) {
-    display: none;
-  }
 }
 
 * {

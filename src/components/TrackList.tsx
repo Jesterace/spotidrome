@@ -47,6 +47,7 @@ export default function TrackList({
 
   const [openMenuIndex, setOpenMenuIndex] = useState<number | null>(null);
   const [submenuOpen, setSubmenuOpen] = useState(false);
+  const [menuOpensUp, setMenuOpensUp] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,15 +83,16 @@ export default function TrackList({
     <table className="w-full border-collapse text-left">
       <thead>
         <tr className="border-b border-border text-xs text-text-subtle">
-          <th className="w-10 px-3 py-2 text-right font-normal">#</th>
-          {showAlbumCover && <th className="px-2 py-2 font-normal"></th>}
+          <th className="w-8 px-1 py-2 text-right font-normal md:w-10 md:px-3">#</th>
+          {showAlbumCover && <th className="w-12 px-0 py-2 font-normal"></th>}
           <th className="px-2 py-2 font-normal">Title</th>
-          {showAlbum && <th className="hidden px-2 py-2 font-normal sm:table-cell">Album</th>}
+          {showAlbum && <th className="hidden px-2 py-2 font-normal md:table-cell">Album</th>}
           <th className="w-10 px-2 py-2 font-normal"></th>
-          <th className="w-16 px-3 py-2 text-right font-normal">
+          <th className="hidden w-16 px-3 py-2 text-right font-normal md:table-cell">
             <Clock className="ml-auto h-4 w-4" />
           </th>
           <th className="w-10 px-2 py-2 font-normal"></th>
+          {isTauriApp() && <th className="w-10 px-1 py-2 font-normal"></th>}
         </tr>
       </thead>
       <tbody>
@@ -108,7 +110,7 @@ export default function TrackList({
                 isCurrent ? "text-spotify-green" : "text-text-primary"
               }`}
             >
-              <td className="px-3 py-2.5 text-right text-text-subtle" onClick={stopRowTap}>
+              <td className="px-1 py-2.5 text-right text-text-subtle md:px-3" onClick={stopRowTap}>
                 <button
                   type="button"
                   onClick={() => handlePlay(index)}
@@ -143,13 +145,13 @@ export default function TrackList({
                 )}
               </td>
               {showAlbum && (
-                <td className="hidden px-2 py-2.5 text-xs text-text-subtle sm:table-cell">{song.album}</td>
+                <td className="hidden px-2 py-2.5 text-xs text-text-subtle md:table-cell">{song.album}</td>
               )}
               <td className="px-2 py-2.5" onClick={stopRowTap}>
                 <button
                   type="button"
                   onClick={() => toggleStarSong(credentials, song)}
-                  className={`opacity-0 transition hover:scale-110 group-hover:opacity-100 ${
+                  className={`transition hover:scale-110 md:opacity-0 md:group-hover:opacity-100 ${
                     isStarred ? "!opacity-100 text-spotify-green" : "text-text-faint"
                   }`}
                   aria-label={isStarred ? "Unstar" : "Star"}
@@ -157,13 +159,14 @@ export default function TrackList({
                   <HeartIcon filled={isStarred} />
                 </button>
               </td>
-              <td className="px-3 py-2.5 text-right text-text-subtle">
+              <td className="hidden px-3 py-2.5 text-right text-text-subtle md:table-cell">
                 {formatDuration(song.duration)}
               </td>
               <td className="relative px-2 py-2.5" onClick={stopRowTap}>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    if (!menuOpen) setMenuOpensUp(shouldOpenMenuUp(e.currentTarget));
                     setOpenMenuIndex(menuOpen ? null : index);
                     setSubmenuOpen(false);
                   }}
@@ -175,7 +178,7 @@ export default function TrackList({
                 {menuOpen && (
                   <div
                     ref={menuRef}
-                    className="absolute right-2 top-8 z-30 w-52 rounded-md bg-panel-hover py-1 text-sm shadow-2xl"
+                    className={`absolute right-2 z-30 w-52 rounded-md ${menuOpensUp ? "bottom-full mb-1" : "top-8"}  bg-panel-hover py-1 text-sm shadow-2xl`}
                   >
                     <MenuItem onClick={() => { addToQueue(song); setOpenMenuIndex(null); }}>
                       Add to queue
@@ -198,7 +201,7 @@ export default function TrackList({
                         Add to playlist ▸
                       </MenuItem>
                       {submenuOpen && (
-                        <div className="absolute left-full top-0 ml-1 w-52 rounded-md bg-panel-hover py-1 shadow-2xl">
+                        <div className="py-1 pl-3 md:absolute md:left-full md:top-0 md:ml-1 md:w-52 md:rounded-md md:bg-panel-hover md:pl-0 md:shadow-2xl">
                           {playlists.length === 0 && (
                             <p className="px-3 py-2 text-xs text-text-faint">No playlists yet</p>
                           )}
@@ -256,6 +259,22 @@ export default function TrackList({
       </tbody>
     </table>
   );
+}
+
+/** Room the menu needs with the "Add to playlist" list expanded inline. */
+const MENU_SPACE_PX = 260;
+
+/**
+ * Open the row menu upward when there isn't room below the button inside the
+ * scrolling area; on mobile the player bar and bottom nav sit below it.
+ */
+function shouldOpenMenuUp(button: HTMLElement): boolean {
+  const rect = button.getBoundingClientRect();
+  const area = button.closest("main")?.getBoundingClientRect();
+  const bottom = area ? area.bottom : window.innerHeight;
+  const top = area ? area.top : 0;
+  const below = bottom - rect.bottom;
+  return below < MENU_SPACE_PX && rect.top - top > below;
 }
 
 /** Keeps taps on a row's action controls from also starting playback via the row's onClick. */
