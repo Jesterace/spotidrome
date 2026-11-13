@@ -86,7 +86,7 @@ export default function TrackList({
           <th className="w-8 px-1 py-2 text-right font-normal md:w-10 md:px-3">#</th>
           {showAlbumCover && <th className="w-12 px-0 py-2 font-normal"></th>}
           <th className="px-2 py-2 font-normal">Title</th>
-          {showAlbum && <th className="hidden px-2 py-2 font-normal md:table-cell">Album</th>}
+          {showAlbum && <th className="hidden px-2 py-2 font-normal md:table-cell md:w-1/4">Album</th>}
           <th className="w-10 px-2 py-2 font-normal"></th>
           <th className="hidden w-16 px-3 py-2 text-right font-normal md:table-cell">
             <Clock className="ml-auto h-4 w-4" />
@@ -145,7 +145,9 @@ export default function TrackList({
                 )}
               </td>
               {showAlbum && (
-                <td className="hidden px-2 py-2.5 text-xs text-text-subtle md:table-cell">{song.album}</td>
+                <td className="hidden px-2 py-2.5 text-xs text-text-subtle md:table-cell">
+                  <p className="line-clamp-1" title={song.album}>{song.album}</p>
+                </td>
               )}
               <td className="px-2 py-2.5" onClick={stopRowTap}>
                 <button
