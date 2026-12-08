@@ -23,6 +23,37 @@ enum AudioCommand {
   Stop,
   SetVolume(f32),
   Seek(f64),
+  /// mpv audio-filter string; empty clears all filters.
+  SetEqualizer(String),
+  /// mpv `replaygain` mode: "no", "track" or "album".
+  SetReplayGain(&'static str),
+}
+
+/// Centre frequencies (Hz) of the 10 equalizer bands, matching the frontend.
+const EQ_FREQUENCIES: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+const EQ_MAX_GAIN_DB: f32 = 12.0;
+
+/// Builds an mpv `af` value: one octave-wide peaking filter per non-flat band,
+/// followed by a pre-gain cut equal to the largest boost so boosted bands
+/// can't push loud tracks into clipping. Returns "" when everything is flat.
+fn equalizer_filter(gains: &[f32]) -> String {
+  let mut filters = Vec::new();
+  let mut max_boost: f32 = 0.0;
+  for (freq, gain) in EQ_FREQUENCIES.iter().zip(gains.iter()) {
+    let gain = if gain.is_finite() { gain.clamp(-EQ_MAX_GAIN_DB, EQ_MAX_GAIN_DB) } else { 0.0 };
+    if gain.abs() < 0.05 {
+      continue;
+    }
+    max_boost = max_boost.max(gain);
+    filters.push(format!("equalizer=f={freq}:t=o:w=1:g={gain:.1}"));
+  }
+  if filters.is_empty() {
+    return String::new();
+  }
+  if max_boost > 0.0 {
+    filters.push(format!("volume={:.1}dB", -max_boost));
+  }
+  format!("lavfi=[{}]", filters.join(","))
 }
 
 /// One persistent mpv process, controlled through its JSON IPC socket.
@@ -34,12 +65,17 @@ struct MpvBackend {
   child: Child,
   writer: UnixStream,
   socket_path: PathBuf,
+  _temp_dir: tempfile::TempDir,
 }
 
 impl MpvBackend {
   fn start(app: AppHandle) -> Result<Self, String> {
-    let socket_path = std::env::temp_dir().join(format!("spotidrome-mpv-{}.sock", std::process::id()));
-    let _ = fs::remove_file(&socket_path);
+    let temp_dir = tempfile::Builder::new()
+        .prefix("spotidrome-mpv-")
+        .tempdir()
+        .map_err(|e| format!("failed to create temp dir: {}", e))?;
+    let socket_path = temp_dir.path().join("mpv.sock");
+    // No need to remove file, temp_dir is fresh.
 
     let mut command = Command::new("mpv");
     command
@@ -50,7 +86,8 @@ impl MpvBackend {
         "--force-window=no",
         "--input-terminal=no",
         "--mute=no",
-        "--ao=pipewire",
+        // Try PipeWire first, then PulseAudio, then plain ALSA.
+        "--ao=pipewire,pulse,alsa",
         "--audio-client-name=SpotiDrome",
         "--audio-device=auto",
         "--gapless-audio=yes",
@@ -113,7 +150,7 @@ impl MpvBackend {
     let reader = writer.try_clone().map_err(|error| error.to_string())?;
     thread::spawn(move || read_mpv_events(reader, app));
 
-    let mut backend = Self { child, writer, socket_path };
+    let mut backend = Self { child, writer, socket_path, _temp_dir: temp_dir };
     backend.send(json!(["observe_property", 1, "time-pos"]))?;
     backend.send(json!(["observe_property", 2, "duration"]))?;
     Ok(backend)
@@ -204,8 +241,18 @@ fn audio_thread(app: AppHandle, receiver: mpsc::Receiver<AudioCommand>) {
     }
   };
 
+  // Remembered so a restarted mpv gets the same equalizer and ReplayGain mode.
+  let mut current_af = String::new();
+  let mut current_replaygain: &'static str = "no";
+
   while let Ok(command) = receiver.recv() {
     let is_play = matches!(command, AudioCommand::Play(_));
+    if let AudioCommand::SetEqualizer(af) = &command {
+      current_af = af.clone();
+    }
+    if let AudioCommand::SetReplayGain(mode) = &command {
+      current_replaygain = *mode;
+    }
     let payload = match command {
       AudioCommand::Play(url) => json!(["loadfile", url, "replace"]),
       AudioCommand::Pause => json!(["set_property", "pause", true]),
@@ -215,9 +262,11 @@ fn audio_thread(app: AppHandle, receiver: mpsc::Receiver<AudioCommand>) {
         json!(["set_property", "volume", level.clamp(0.0, 1.0) * 100.0])
       }
       AudioCommand::Seek(seconds) => json!(["seek", seconds.max(0.0), "absolute", "exact"]),
+      AudioCommand::SetEqualizer(af) => json!(["set_property", "af", af]),
+      AudioCommand::SetReplayGain(mode) => json!(["set_property", "replaygain", mode]),
     };
 
-    if let Err(error) = send_reviving(&mut backend, &app, payload) {
+    if let Err(error) = send_reviving(&mut backend, &app, payload, &current_af, current_replaygain) {
       // A Play that can't reach mpv must fail like a bad track so the UI
       // reacts (skip or stop) instead of showing playback that isn't
       // happening.
@@ -229,11 +278,13 @@ fn audio_thread(app: AppHandle, receiver: mpsc::Receiver<AudioCommand>) {
 
 /// Sends one command, replacing mpv with a fresh process if the current one
 /// died. Volume is not carried over; the frontend re-sends it after every
-/// `audio_play`.
+/// `audio_play`. The equalizer is re-applied to the fresh process here.
 fn send_reviving(
   backend: &mut Option<MpvBackend>,
   app: &AppHandle,
   payload: Value,
+  current_af: &str,
+  current_replaygain: &str,
 ) -> Result<(), String> {
   if let Some(existing) = backend.as_mut() {
     if existing.send(payload.clone()).is_ok() {
@@ -242,6 +293,12 @@ fn send_reviving(
     *backend = None; // Drop reaps the dead process before the restart.
   }
   let mut fresh = MpvBackend::start(app.clone())?;
+  if !current_af.is_empty() {
+    fresh.send(json!(["set_property", "af", current_af]))?;
+  }
+  if current_replaygain != "no" {
+    fresh.send(json!(["set_property", "replaygain", current_replaygain]))?;
+  }
   fresh.send(payload)?;
   *backend = Some(fresh);
   Ok(())
@@ -281,4 +338,61 @@ pub fn audio_set_volume(state: State<AudioPlayer>, level: f32) {
 #[tauri::command]
 pub fn audio_seek(state: State<AudioPlayer>, seconds: f64) {
   let _ = state.sender.send(AudioCommand::Seek(seconds));
+}
+
+/// ReplayGain volume levelling from the files' tags: "off", "track" or
+/// "album". mpv also lowers the gain where needed to avoid clipping.
+#[tauri::command]
+pub fn audio_set_replaygain(state: State<AudioPlayer>, mode: String) {
+  let mode = match mode.as_str() {
+    "track" => "track",
+    "album" => "album",
+    _ => "no",
+  };
+  let _ = state.sender.send(AudioCommand::SetReplayGain(mode));
+}
+
+#[cfg(test)]
+mod tests {
+  use super::equalizer_filter;
+
+  #[test]
+  fn flat_eq_means_no_filter() {
+    assert_eq!(equalizer_filter(&[0.0; 10]), "");
+  }
+
+  #[test]
+  fn boosts_get_a_matching_pregain_cut() {
+    let gains = [6.0, 5.0, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    assert_eq!(
+      equalizer_filter(&gains),
+      "lavfi=[equalizer=f=31:t=o:w=1:g=6.0,equalizer=f=62:t=o:w=1:g=5.0,\
+equalizer=f=125:t=o:w=1:g=4.0,equalizer=f=250:t=o:w=1:g=2.0,volume=-6.0dB]"
+    );
+  }
+
+  #[test]
+  fn cuts_only_need_no_pregain() {
+    let mut gains = [0.0; 10];
+    gains[9] = -3.0;
+    assert_eq!(equalizer_filter(&gains), "lavfi=[equalizer=f=16000:t=o:w=1:g=-3.0]");
+  }
+
+  #[test]
+  fn out_of_range_and_nan_are_tamed() {
+    let mut gains = [0.0; 10];
+    gains[0] = 50.0;
+    gains[1] = f32::NAN;
+    assert_eq!(
+      equalizer_filter(&gains),
+      "lavfi=[equalizer=f=31:t=o:w=1:g=12.0,volume=-12.0dB]"
+    );
+  }
+}
+
+/// `gains` are dB values for the 10 bands in `EQ_FREQUENCIES` order.
+#[tauri::command]
+pub fn audio_set_equalizer(state: State<AudioPlayer>, enabled: bool, gains: Vec<f32>) {
+  let af = if enabled { equalizer_filter(&gains) } else { String::new() };
+  let _ = state.sender.send(AudioCommand::SetEqualizer(af));
 }

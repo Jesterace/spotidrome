@@ -115,6 +115,7 @@ export default function NowPlayingView() {
             album={currentTrack.album}
             duration={currentTrack.duration}
             currentTime={currentTime}
+            onSeek={requestSeek}
             className="aspect-square w-full max-w-[420px] rounded-md bg-black/20"
           />
         ) : (
@@ -160,7 +161,7 @@ export default function NowPlayingView() {
             max={duration || 0}
             step={0.1}
             value={Math.min(currentTime, duration || 0)}
-            onChange={requestSeek}
+            onCommit={requestSeek}
             className="w-full"
             ariaLabel="Seek"
           />

@@ -5,6 +5,7 @@ import { usePlayerStore } from "../store/playerStore";
 import CoverImage from "./CoverImage";
 import { PlayIcon } from "./icons";
 import type { SubsonicAlbum } from "../types/subsonic";
+import { showError } from "../store/toastStore";
 
 export default function AlbumCard({
   album,
@@ -19,8 +20,12 @@ export default function AlbumCard({
 
   async function handlePlay(e: React.MouseEvent) {
     e.stopPropagation();
-    const full = await subsonicApi.getAlbum(credentials, album.id);
-    if (full.song?.length) playQueue(full.song, 0);
+    try {
+      const full = await subsonicApi.getAlbum(credentials, album.id);
+      if (full.song?.length) playQueue(full.song, 0);
+    } catch (err) {
+      showError(`Couldn't play ${album.name}`, err);
+    }
   }
 
   return (

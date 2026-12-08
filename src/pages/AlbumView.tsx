@@ -19,6 +19,7 @@ export default function AlbumView() {
   const credentials = useCredentials();
   const navigate = useNavigate();
   const playQueue = usePlayerStore((s) => s.playQueue);
+  const playShuffled = usePlayerStore((s) => s.playShuffled);
   const starredAlbumIds = useLibraryStore((s) => s.starredAlbumIds);
   const toggleStarAlbum = useLibraryStore((s) => s.toggleStarAlbum);
   const downloadAll = useOfflineStore((s) => s.downloadAll);
@@ -62,9 +63,7 @@ export default function AlbumView() {
     if (songs.length) playQueue(songs, 0);
   }
   function handleShuffle() {
-    if (!songs.length) return;
-    const startIndex = Math.floor(Math.random() * songs.length);
-    playQueue(songs, startIndex);
+    playShuffled(songs);
   }
 
   return (

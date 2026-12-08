@@ -5,6 +5,9 @@ import { useLibraryStore } from "../store/libraryStore";
 import CoverImage from "./CoverImage";
 import RangeSlider from "./RangeSlider";
 import { formatDuration } from "../utils/format";
+import { SlidersVertical } from "lucide-react";
+import { useEqStore } from "../store/eqStore";
+import { isAndroidTauriApp, isTauriApp } from "../utils/platformFetch";
 import {
   PlayIcon,
   PauseIcon,
@@ -39,6 +42,20 @@ export default function PlayerBar() {
   const isQueueOpen = usePlayerStore((s) => s.isQueueOpen);
   const toggleQueuePanel = usePlayerStore((s) => s.toggleQueuePanel);
   const toggleNowPlayingView = usePlayerStore((s) => s.toggleNowPlayingView);
+  const isEqOpen = useEqStore((s) => s.isOpen);
+  const eqEnabled = useEqStore((s) => s.enabled);
+  const toggleEq = useEqStore((s) => s.toggleOpen);
+  const closeEq = useEqStore((s) => s.close);
+
+  // The queue and equalizer share the right-hand side; opening one closes the other.
+  function handleToggleQueue() {
+    if (!isQueueOpen) closeEq();
+    toggleQueuePanel();
+  }
+  function handleToggleEq() {
+    if (!isEqOpen && isQueueOpen) toggleQueuePanel();
+    toggleEq();
+  }
 
   const starredSongIds = useLibraryStore((s) => s.starredSongIds);
   const toggleStarSong = useLibraryStore((s) => s.toggleStarSong);
@@ -129,7 +146,7 @@ export default function PlayerBar() {
             max={duration || 0}
             step={0.1}
             value={Math.min(currentTime, duration || 0)}
-            onChange={requestSeek}
+            onCommit={requestSeek}
             disabled={!currentTrack}
             className="flex-1"
             ariaLabel="Seek"
@@ -140,9 +157,20 @@ export default function PlayerBar() {
 
       {/* Volume + queue */}
       <div className="flex items-center justify-end gap-3 max-md:hidden">
+        {/* The equalizer runs in mpv, so it only exists in the desktop app. */}
+        {isTauriApp() && !isAndroidTauriApp() && (
+          <IconButton
+            active={isEqOpen || eqEnabled}
+            onClick={handleToggleEq}
+            label="Equalizer"
+            title={eqEnabled ? "Equalizer (on)" : "Equalizer (off)"}
+          >
+            <SlidersVertical className="h-4 w-4" />
+          </IconButton>
+        )}
         <IconButton
           active={isQueueOpen}
-          onClick={toggleQueuePanel}
+          onClick={handleToggleQueue}
           label="Queue"
           title="Queue"
         >

@@ -1,9 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useAuthStore } from "../store/authStore";
 import { usePlayerStore } from "../store/playerStore";
-import { useSettingsStore } from "../store/settingsStore";
-import { getDirectStreamUrl, getStreamUrl, subsonicApi } from "../api/subsonic";
-import { isTauriApp } from "../utils/platformFetch";
+import { getDirectStreamUrl, getStreamUrl } from "../api/subsonic";
+import { isAndroidTauriApp, isTauriApp } from "../utils/platformFetch";
 import { useOfflineStore } from "../store/offlineStore";
 import {
   getAndroidPlayerState,
@@ -14,6 +13,11 @@ import {
   seekAndroid,
   setAndroidVolume,
 } from "../native/nativePlayer";
+import { useScrobbler } from "../hooks/useScrobbler";
+import { useMediaControls } from "../hooks/useMediaControls";
+import { useEqStore } from "../store/eqStore";
+import { useSettingsStore } from "../store/settingsStore";
+import { usePlayerPersistence } from "../hooks/usePlayerPersistence";
 
 /**
  * Owns audio playback and keeps it in sync with playerStore. Mounted once
@@ -29,19 +33,15 @@ import {
  * falls back to the standard <audio> element.
  */
 export default function AudioEngine() {
+  useScrobbler();
+  usePlayerPersistence();
   // Android playback and queue advancement belong to the native service.
-  const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
-  if (isTauriApp() && isAndroid) return <AndroidAudioEngine />;
+  if (isAndroidTauriApp()) return <AndroidAudioEngine />;
   return isTauriApp() ? <NativeAudioEngine /> : <WebAudioEngine />;
 }
 
 function AndroidAudioEngine() {
   const credentials = useAuthStore((s) => s.credentials);
-  const currentTrack = usePlayerStore((s) => s.queue[s.currentIndex]);
-  const scrobbleEnabled = useSettingsStore((s) => s.scrobbleEnabled);
-  useEffect(() => {
-    if (credentials && currentTrack && scrobbleEnabled) subsonicApi.scrobble(credentials, currentTrack.id, true).catch(() => {});
-  }, [credentials, currentTrack, scrobbleEnabled]);
   const bluetoothAutoResume = useSettingsStore((s) => s.bluetoothAutoResume);
   useEffect(() => { configureAndroid(bluetoothAutoResume).catch(console.error); }, [bluetoothAutoResume]);
 
@@ -66,27 +66,43 @@ function AndroidAudioEngine() {
     };
     const load = (state: ReturnType<typeof usePlayerStore.getState>, keepPosition: boolean) => {
       enqueue(async () => {
-      const tracks = await Promise.all(state.queue.map(async (song) => {
-        const local = await useOfflineStore.getState().localPath(song.id);
-        return {
-          id: song.queueId,
-          url: local ?? getDirectStreamUrl(credentials, song.id),
-          title: song.title, artist: song.artist ?? "", album: song.album ?? "",
-        };
-      }));
-      if (disposed) return;
-      await loadAndroidTrack({ tracks, startIndex: Math.max(0, state.currentIndex),
-        positionSeconds: keepPosition ? state.currentTime : 0,
-        playWhenReady: state.isPlaying, repeat: state.repeat });
-      if (tracks.length) await setAndroidVolume(state.volume);
+        const tracks = await Promise.all(state.queue.map(async (song) => {
+          const local = await useOfflineStore.getState().localPath(song.id);
+          return {
+            id: song.queueId,
+            url: local ?? getDirectStreamUrl(credentials, song.id),
+            title: song.title, artist: song.artist ?? "", album: song.album ?? "",
+          };
+        }));
+        if (disposed) return;
+        await loadAndroidTrack({
+          tracks,
+          startIndex: Math.max(0, state.currentIndex),
+          positionSeconds: keepPosition ? state.currentTime : 0,
+          playWhenReady: state.isPlaying,
+          repeat: state.repeat,
+        });
+        if (disposed || !tracks.length) return;
+        const current = usePlayerStore.getState();
+        if (state.resumeAt !== null && current.playToken === state.playToken && current.resumeAt === state.resumeAt) {
+          current.consumeResume();
+        }
+        await setAndroidVolume(state.volume);
       });
     };
     const initial = usePlayerStore.getState();
-    if (initial.queue.length) load(initial, true);
+    if (initial.queue.length && !initial.trackFinished) load(initial, true);
     const unsubscribe = usePlayerStore.subscribe((state, previous) => {
       if (syncing) return;
-      if (state.queue !== previous.queue || state.currentIndex !== previous.currentIndex || state.repeat !== previous.repeat) {
-        load(state, state.queue[state.currentIndex]?.queueId === previous.queue[previous.currentIndex]?.queueId);
+      const reloaded = state.playToken !== previous.playToken;
+      if (
+        reloaded || state.queue !== previous.queue ||
+        state.currentIndex !== previous.currentIndex || state.repeat !== previous.repeat
+      ) {
+        if (!state.trackFinished || !state.queue.length) {
+          const sameTrack = state.queue[state.currentIndex]?.queueId === previous.queue[previous.currentIndex]?.queueId;
+          load(state, reloaded || sameTrack);
+        }
       } else if (state.isPlaying !== previous.isPlaying) {
         enqueue(() => state.isPlaying ? playAndroid() : pauseAndroid());
       }
@@ -120,6 +136,7 @@ function AndroidAudioEngine() {
 }
 
 function NativeAudioEngine() {
+  useMediaControls();
   const credentials = useAuthStore((s) => s.credentials);
   // Guards against skipping forever when every track fails (dead server,
   // missing mpv). Reset whenever a track actually loads.
@@ -134,7 +151,9 @@ function NativeAudioEngine() {
   const setCurrentTime = usePlayerStore((s) => s.setCurrentTime);
   const setDuration = usePlayerStore((s) => s.setDuration);
   const clearSeekRequest = usePlayerStore((s) => s.clearSeekRequest);
-  const scrobbleEnabled = useSettingsStore((s) => s.scrobbleEnabled);
+  const playToken = usePlayerStore((s) => s.playToken);
+  const hasTrack = currentTrack !== undefined;
+  const hadTrack = useRef(false);
 
   // Listen for events from the Rust audio thread once on mount.
   useEffect(() => {
@@ -146,8 +165,14 @@ function NativeAudioEngine() {
       ),
       import("@tauri-apps/api/event").then(({ listen }) =>
         listen<number>("audio://duration", (e) => {
-          if (e.payload > 0) consecutiveLoadFailures.current = 0;
-          usePlayerStore.getState().setDuration(e.payload);
+          const store = usePlayerStore.getState();
+          store.setDuration(e.payload);
+          if (e.payload > 0) {
+            consecutiveLoadFailures.current = 0;
+            // Track has loaded: jump to a restored/pre-chosen position.
+            const resumeAt = store.consumeResume();
+            if (resumeAt !== null) store.requestSeek(Math.min(resumeAt, e.payload));
+          }
         }),
       ),
       import("@tauri-apps/api/event").then(({ listen }) =>
@@ -162,7 +187,8 @@ function NativeAudioEngine() {
             store.repeat === "one" ||
             consecutiveLoadFailures.current >= Math.min(store.queue.length, 5)
           ) {
-            store.pause();
+            // Stop, but let Play retry the track (nothing is loaded now).
+            store.markStopped();
           } else {
             store.next(true);
           }
@@ -186,34 +212,66 @@ function NativeAudioEngine() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Load a new track when it changes.
+  // Load a new track when it changes, or reload it when playToken is bumped
+  // (repeat-one loop, replay after the queue finished).
   useEffect(() => {
     if (!credentials || !currentTrack) return;
+    // A restored queue (or a finished one) stays unloaded until Play.
+    if (usePlayerStore.getState().trackFinished) return;
 
     (async () => {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("audio_play", {
         url: getDirectStreamUrl(credentials, currentTrack.id),
       });
-      await invoke("audio_set_volume", { level: volume });
+      await invoke("audio_set_volume", { level: usePlayerStore.getState().volume });
       setDuration(0);
       setCurrentTime(0);
     })();
-
-    if (scrobbleEnabled) {
-      subsonicApi.scrobble(credentials, currentTrack.id, true).catch(() => {});
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentTrack?.queueId, credentials, scrobbleEnabled]);
+  }, [currentTrack?.queueId, playToken, credentials]);
 
-  // Play / pause without reloading the track.
+  // Play / pause without reloading the track. Re-applied after every reload.
   useEffect(() => {
     if (!currentTrack) return;
     (async () => {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke(isPlaying ? "audio_resume" : "audio_pause");
     })();
-  }, [isPlaying, currentTrack]);
+  }, [isPlaying, currentTrack, playToken]);
+
+  // Equalizer: applied at startup and whenever it changes. Rust remembers it
+  // and re-applies it if mpv has to be restarted.
+  const eqEnabled = useEqStore((s) => s.enabled);
+  const eqGains = useEqStore((s) => s.gains);
+  useEffect(() => {
+    import("@tauri-apps/api/core").then(({ invoke }) =>
+      invoke("audio_set_equalizer", { enabled: eqEnabled, gains: eqGains }),
+    );
+  }, [eqEnabled, eqGains]);
+
+  // ReplayGain mode: applied at startup and whenever the setting changes.
+  const replayGain = useSettingsStore((s) => s.replayGain);
+  useEffect(() => {
+    import("@tauri-apps/api/core").then(({ invoke }) =>
+      invoke("audio_set_replaygain", { mode: replayGain }),
+    );
+  }, [replayGain]);
+
+  // Stop mpv when the queue is cleared (e.g. logout) ...
+  useEffect(() => {
+    if (hadTrack.current && !hasTrack) {
+      import("@tauri-apps/api/core").then(({ invoke }) => invoke("audio_stop"));
+    }
+    hadTrack.current = hasTrack;
+  }, [hasTrack]);
+
+  // ... and whenever the player itself goes away.
+  useEffect(() => {
+    return () => {
+      import("@tauri-apps/api/core").then(({ invoke }) => invoke("audio_stop"));
+    };
+  }, []);
 
   // Volume.
   useEffect(() => {
@@ -251,25 +309,36 @@ function WebAudioEngine() {
   const setDuration = usePlayerStore((s) => s.setDuration);
   const clearSeekRequest = usePlayerStore((s) => s.clearSeekRequest);
   const next = usePlayerStore((s) => s.next);
-  const scrobbleEnabled = useSettingsStore((s) => s.scrobbleEnabled);
   const offlineTracks = useOfflineStore((s) => s.tracks);
   const playbackUrl = useOfflineStore((s) => s.playbackUrl);
+  const playToken = usePlayerStore((s) => s.playToken);
+  const hasTrack = currentTrack !== undefined;
+  const hadTrack = useRef(false);
 
-  // Load a new track when it changes.
+  // Load a new track when it changes, or reload it when playToken is bumped.
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !credentials || !currentTrack) return;
+    if (usePlayerStore.getState().trackFinished) return;
 
     audio.src = playbackUrl(currentTrack.id) ?? getStreamUrl(credentials, currentTrack.id);
     audio.currentTime = 0;
     if (isPlaying) {
       audio.play().catch(() => {});
     }
-    if (scrobbleEnabled) {
-      subsonicApi.scrobble(credentials, currentTrack.id, true).catch(() => {});
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentTrack?.queueId, credentials, scrobbleEnabled, offlineTracks, playbackUrl]);
+  }, [currentTrack?.queueId, playToken, credentials, offlineTracks, playbackUrl]);
+
+  // Stop and unload when the queue is cleared (e.g. logout).
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio && hadTrack.current && !hasTrack) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+    hadTrack.current = hasTrack;
+  }, [hasTrack]);
 
   // Play / pause without reloading the track.
   useEffect(() => {
@@ -302,7 +371,12 @@ function WebAudioEngine() {
     <audio
       ref={audioRef}
       onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-      onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+      onLoadedMetadata={(e) => {
+        const duration = e.currentTarget.duration || 0;
+        setDuration(duration);
+        const resumeAt = usePlayerStore.getState().consumeResume();
+        if (resumeAt !== null) usePlayerStore.getState().requestSeek(Math.min(resumeAt, duration || resumeAt));
+      }}
       onEnded={() => next(true)}
       preload="auto"
     />

@@ -4,8 +4,10 @@ import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import PlayerBar from "./PlayerBar";
 import QueuePanel from "./QueuePanel";
+import EqualizerPanel from "./EqualizerPanel";
 import NowPlayingView from "./NowPlayingView";
 import AudioEngine from "./AudioEngine";
+import Toasts from "./Toasts";
 import { useCredentials } from "../hooks/useCredentials";
 import { useLibraryStore } from "../store/libraryStore";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
@@ -28,12 +30,14 @@ export default function AppShell() {
           <Outlet />
         </main>
         <QueuePanel />
+        <EqualizerPanel />
       </div>
       <PlayerBar />
       <MobileNav />
       <NowPlayingView />
       <AudioEngine />
       <AutoDownloadLiked />
+      <Toasts />
     </div>
   );
 }

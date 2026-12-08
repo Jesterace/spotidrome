@@ -1,7 +1,17 @@
 import { DOWNLOAD_QUALITIES, normalizeDownloadQuality } from "../utils/downloadQuality";
 import { useAuthStore } from "../store/authStore";
 import { useThemeStore, type Theme } from "../store/themeStore";
-import { useSettingsStore } from "../store/settingsStore";
+import {
+  useSettingsStore,
+  type ReplayGainMode,
+  type TrackNotificationMode,
+} from "../store/settingsStore";
+import { isAndroidTauriApp, isTauriApp } from "../utils/platformFetch";
+
+const BUILD_TIME_LABEL = new Date(__BUILD_TIME__).toLocaleString(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 
 const THEME_OPTIONS: { value: Theme; label: string; swatch: string }[] = [
   { value: "midnight", label: "Midnight", swatch: "#0a0a0a" },
@@ -17,9 +27,14 @@ export default function Settings() {
   const setTheme = useThemeStore((s) => s.setTheme);
   const scrobbleEnabled = useSettingsStore((s) => s.scrobbleEnabled);
   const setScrobbleEnabled = useSettingsStore((s) => s.setScrobbleEnabled);
+  const trackNotifications = useSettingsStore((s) => s.trackNotifications);
+  const setTrackNotifications = useSettingsStore((s) => s.setTrackNotifications);
+  const replayGain = useSettingsStore((s) => s.replayGain);
+  const setReplayGain = useSettingsStore((s) => s.setReplayGain);
 
   const settings = useSettingsStore();
   const isAndroid = /Android/i.test(navigator.userAgent);
+  const hasDesktopPlayback = isTauriApp() && !isAndroidTauriApp();
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-8 pt-6 sm:px-8">
@@ -96,6 +111,49 @@ export default function Settings() {
         >
           <Toggle checked={scrobbleEnabled} onChange={setScrobbleEnabled} label="Scrobble plays" />
         </Row>
+        {hasDesktopPlayback && (
+          <Row
+            label="Track change notifications"
+            description="A desktop notification with cover art when a new song starts."
+          >
+            <select
+              value={trackNotifications}
+              onChange={(e) => setTrackNotifications(e.target.value as TrackNotificationMode)}
+              aria-label="Track change notifications"
+              className="rounded-md border border-border bg-panel-raised px-2 py-1.5 text-sm text-text-primary outline-none focus:border-spotify-green"
+            >
+              <option value="background">When SpotiDrome is in the background</option>
+              <option value="always">Always</option>
+              <option value="off">Off</option>
+            </select>
+          </Row>
+        )}
+        {hasDesktopPlayback && (
+          <Row
+            label="Volume levelling (ReplayGain)"
+            description="Evens out loudness using ReplayGain tags in your files. Files without tags play unchanged."
+          >
+            <select
+              value={replayGain}
+              onChange={(e) => setReplayGain(e.target.value as ReplayGainMode)}
+              aria-label="Volume levelling (ReplayGain)"
+              className="rounded-md border border-border bg-panel-raised px-2 py-1.5 text-sm text-text-primary outline-none focus:border-spotify-green"
+            >
+              <option value="track">Per song</option>
+              <option value="album">Per album</option>
+              <option value="off">Off</option>
+            </select>
+          </Row>
+        )}
+      </Section>
+
+      <Section title="About">
+        <Row label="Version">
+          <span className="text-sm text-text-subtle">SpotiDrome v{__APP_VERSION__}</span>
+        </Row>
+        <Row label="Built" description="Changes with every rebuild, so you can tell if you're on the latest copy.">
+          <span className="text-sm text-text-subtle">{BUILD_TIME_LABEL}</span>
+        </Row>
       </Section>
     </div>
   );
@@ -153,7 +211,7 @@ function Toggle({
       }`}
     >
       <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+        className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
           checked ? "translate-x-[22px]" : "translate-x-0.5"
         }`}
       />

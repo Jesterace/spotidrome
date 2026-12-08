@@ -4,12 +4,19 @@ import { normalizeDownloadQuality, type DownloadQuality } from "../utils/downloa
 
 const STORAGE_KEY = "spotidrome.settings";
 
+/** When to show a desktop notification on track change. */
+export type TrackNotificationMode = "off" | "background" | "always";
+/** ReplayGain volume levelling (desktop app only). */
+export type ReplayGainMode = "off" | "track" | "album";
+
 interface StoredSettings {
   scrobbleEnabled: boolean;
   bluetoothAutoResume: boolean;
   autoDownloadLiked: boolean;
   wifiOnlyDownloads: boolean;
   downloadQuality: DownloadQuality;
+  trackNotifications: TrackNotificationMode;
+  replayGain: ReplayGainMode;
 }
 
 const DEFAULTS: StoredSettings = {
@@ -18,6 +25,8 @@ const DEFAULTS: StoredSettings = {
   autoDownloadLiked: false,
   wifiOnlyDownloads: true,
   downloadQuality: "original",
+  trackNotifications: "background",
+  replayGain: "track",
 };
 
 function loadSettings(): StoredSettings {
@@ -41,6 +50,8 @@ interface SettingsState extends StoredSettings {
   setBluetoothAutoResume: (enabled: boolean) => void;
   setWifiOnlyDownloads: (enabled: boolean) => void;
   setScrobbleEnabled: (enabled: boolean) => void;
+  setTrackNotifications: (mode: TrackNotificationMode) => void;
+  setReplayGain: (mode: ReplayGainMode) => void;
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => {
@@ -70,6 +81,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       const next = { ...get(), scrobbleEnabled: enabled };
       persist(next);
       set({ scrobbleEnabled: enabled });
+    },
+
+    setTrackNotifications: (mode) => {
+      const next = { ...get(), trackNotifications: mode };
+      persist(next);
+      set({ trackNotifications: mode });
+    },
+
+    setReplayGain: (mode) => {
+      const next = { ...get(), replayGain: mode };
+      persist(next);
+      set({ replayGain: mode });
     },
   };
 });

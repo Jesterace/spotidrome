@@ -13,12 +13,14 @@ import { formatDuration } from "../utils/format";
 import { Download } from "lucide-react";
 import { useOfflineStore } from "../store/offlineStore";
 import { isTauriApp } from "../utils/platformFetch";
+import { showError } from "../store/toastStore";
 
 export default function PlaylistView() {
   const { id } = useParams<{ id: string }>();
   const credentials = useCredentials();
   const navigate = useNavigate();
   const playQueue = usePlayerStore((s) => s.playQueue);
+  const playShuffled = usePlayerStore((s) => s.playShuffled);
   const removePlaylist = usePlaylistStore((s) => s.deletePlaylist);
   const downloadAll = useOfflineStore((s) => s.downloadAll);
 
@@ -43,14 +45,24 @@ export default function PlaylistView() {
 
   async function handleRemoveSong(index: number) {
     if (!id) return;
-    await subsonicApi.updatePlaylist(credentials, id, { songIndexesToRemove: [index] });
+    try {
+      await subsonicApi.updatePlaylist(credentials, id, { songIndexesToRemove: [index] });
+    } catch (err) {
+      showError("Couldn't remove the song from this playlist", err);
+      return;
+    }
     load();
   }
 
   async function handleDeletePlaylist() {
     if (!id) return;
     if (!confirm("Delete this playlist? This can't be undone.")) return;
-    await removePlaylist(credentials, id);
+    try {
+      await removePlaylist(credentials, id);
+    } catch (err) {
+      showError("Couldn't delete the playlist", err);
+      return;
+    }
     navigate("/library");
   }
 
@@ -67,8 +79,7 @@ export default function PlaylistView() {
     if (songs.length) playQueue(songs, 0);
   }
   function handleShuffle() {
-    if (!songs.length) return;
-    playQueue(songs, Math.floor(Math.random() * songs.length));
+    playShuffled(songs);
   }
 
   return (

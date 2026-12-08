@@ -18,9 +18,13 @@ function shouldUseTauriHttpClient(): boolean {
   );
 }
 
-/** True whenever running inside the Tauri desktop shell, in dev or production. */
+/** True whenever running inside the Tauri shell, in dev or production. */
 export function isTauriApp(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export function isAndroidTauriApp(): boolean {
+  return isTauriApp() && typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 }
 
 export function getPlatformFetch(): Promise<typeof fetch> {

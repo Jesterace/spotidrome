@@ -1,83 +1,103 @@
 # SpotiDrome
 
-A self-contained, Spotify-styled web client for [Navidrome](https://www.navidrome.org/),
-built with React + Vite + TypeScript + Tailwind + Zustand. It talks directly to
-Navidrome's Subsonic API from the browser — there is no backend of its own.
+A Spotify-style desktop music player for [Navidrome](https://www.navidrome.org/),
+built with Tauri 2 (Rust) + React + TypeScript. It talks to Navidrome's
+Subsonic API and plays audio through a persistent [mpv](https://mpv.io/) process.
 
-Built for personal/homelab use.
+Built for personal/homelab use on Linux (developed on EndeavourOS / KDE Plasma).
 
 ## Features
 
-- First-run login screen (server URL, username, password) with a "Test connection" check
-- Home page with horizontally-scrolling rows: Recently Played, Recently Added, Most Played, Random
-- Live, debounced search across songs / albums / artists
-- Album and artist views with full track tables, play/shuffle, and starring
-- Your Library: starred songs, starred albums, and playlists
-- Playlist create/rename/delete, add/remove tracks
-- Persistent bottom player bar: play/pause, prev/next, seek, shuffle, repeat
-  (off/all/one), volume, and a queue panel with click-to-jump and drag-to-reorder
-- Scrobbles plays back to Navidrome so play counts stay accurate
-- Keyboard shortcuts: Space = play/pause, Left/Right = seek, Up/Down = volume
-  (disabled while typing in a text field)
-- Android-ready Tauri shell with phone navigation and per-track offline downloads
+- **Browsing:** Home rows (Recently Played, Recently Added, Most Played, Random),
+  Artists with A–Z jump bar, Albums with sorting, album/artist pages, Favorites,
+  Your Library, live search across songs/albums/artists
+- **Artist info:** Last.fm biography (with "Read more" opening in your
+  browser) and similar artists from your library on each artist page
+- **Playback:** play/pause, prev/next, seek, shuffle, repeat (off/all/one),
+  volume, queue panel with click-to-jump and drag-to-reorder, full-screen
+  Now Playing view
+- **10-band equalizer** (31 Hz–16 kHz, ±12 dB) with presets, applied as an mpv
+  audio filter with automatic pre-gain so boosts don't clip
+- **Volume levelling:** ReplayGain per song or per album (from the files'
+  tags; untagged files play unchanged)
+- **Lyrics:** synced and plain lyrics from Navidrome, with an LRCLIB fallback;
+  active-line tracking and click-to-seek on timed lines
+- **Scrobbling:** "now playing" when a track starts; a play is counted after half
+  the track (or 4 minutes) has actually been heard
+- **Playlists:** create, delete, add/remove tracks; sidebar list can be
+  collapsed
+- **Keyboard shortcuts:** Space = play/pause, Left/Right = seek 5 s,
+  Up/Down = volume (ignored while typing in a text field)
+- **Desktop integration:** keyboard media keys and Plasma's media widget
+  (MPRIS), plus a track-change notification with cover art (Off / in the
+  background / always, set in Settings)
+- **Picks up where you left off:** the queue, position, shuffle/repeat and
+  volume are restored on launch (paused, ready to resume)
+- **Single instance:** launching it again highlights the running window instead
+  of starting a second copy
+- **Desktop login:** the password is stored in the system keyring (KWallet /
+  GNOME Keyring), never in plain text
+- **Version info:** Settings › About shows the version and build time
+- **Android:** phone navigation, offline downloads, background playback and Bluetooth controls
 
-## Stack
+## Requirements
 
-- React 19 + Vite + TypeScript
-- Tailwind CSS v4
-- Zustand for global state (auth/config, player, library, playlists)
-- `js-md5` for Subsonic auth token generation (the Subsonic API requires MD5,
-  which the browser's native SubtleCrypto does not support)
-- A persistent `mpv` process for Tauri desktop playback; browser builds fall
-  back to a single HTML5 `<audio>` element
+- Linux with a Secret Service keyring (KWallet on KDE, GNOME Keyring on GNOME)
+- `mpv` on `PATH` (audio output tries PipeWire, then PulseAudio, then ALSA)
+- For building: Node.js + npm, Rust (stable), and Tauri's Linux build
+  dependencies (`webkit2gtk-4.1`, etc. — see the
+  [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/))
 
-## Getting started
-
-### 1. Install dependencies
-
-The desktop app requires `mpv` on `PATH` (the web build does not).
+## Build and install
 
 ```bash
 npm install
+npm run desktop:build -- --no-bundle
+cp src-tauri/target/release/spotidrome ~/.local/bin/spotidrome
 ```
 
-### 2. Point the dev proxy at your Navidrome server
+`--no-bundle` builds just the app binary. Drop it to also produce `.deb` /
+`.rpm` / AppImage packages (the AppImage step currently fails at `linuxdeploy`).
 
-`npm run dev` proxies all `/rest/*` requests through Vite to your real Navidrome
-instance, which avoids CORS entirely while developing. Tell it where your server
-lives by creating a `.env.local` file:
+A menu entry pointing at `~/.local/bin/spotidrome` goes in
+`~/.local/share/applications/spotidrome.desktop`. Close SpotiDrome before
+copying a new build over the old one ("Text file busy" otherwise).
+
+On first launch, enter your Navidrome address, username and password. An
+address typed without `http://`/`https://` gets `https://`, except local
+addresses (IPs, `localhost`, single-word hosts, `.local`/`.lan`/`.home`), which
+get `http://`.
+
+## Versioning
+
+`package.json` is the single source of the version; the Tauri build reads it
+from there and `src-tauri/Cargo.toml` is kept in step. Bump the last number for
+fixes (0.5.0 → 0.5.1) and the middle number for new features (0.5.x → 0.6.0).
+
+## Development
 
 ```bash
-# .env.local
+# .env.local — where the dev server proxies /rest/* to
 NAVIDROME_PROXY_TARGET=http://192.168.1.50:4533
+
+npm run desktop:dev   # desktop app with hot reload
+npm run dev           # browser-only, http://localhost:5199
+npm run lint          # oxlint
+npm run build         # type-check (strict) + production web build
+npm test              # unit tests (Vitest and Node)
+npm run test:rust     # Rust unit tests (equalizer filter)
 ```
 
-(`.env.local` is git-ignored. If you don't set this, it falls back to
-`http://localhost:4533`.)
+Tests live next to the code in `__tests__` folders and run in plain Node; the
+Tauri bridge (keyring, mpv, desktop integration) is mocked. They cover the
+player queue/shuffle/repeat logic, resuming between launches, scrobbling
+rules, password storage, media keys and notifications, lyrics parsing and
+server-address handling.
 
-### 3. Run the dev server
-
-```bash
-npm run dev
-```
-
-Open the printed local URL, then log in with:
-
-- **Server URL** — your Navidrome server's address (e.g. `http://192.168.1.50:4533`
-  or `https://music.example.com`). In dev this is only used for display/validation;
-  actual requests go through the Vite proxy above.
-- **Username** / **Password** — your Navidrome credentials.
-
-Hit "Test connection" to verify before logging in.
-
-### 4. Build for production
-
-```bash
-npm run build
-```
-
-Output goes to `dist/`. This is a static SPA — serve it with any static file
-server or reverse proxy.
+In dev, requests go through Vite's proxy, which avoids CORS. In the browser
+build there is no mpv (it falls back to an HTML5 `<audio>` element, without the
+equalizer) and no keyring, so the password is never saved — you log in each
+session.
 
 ### Android development
 
@@ -95,17 +115,10 @@ lock-screen controls. If the active Bluetooth output disconnects during music,
 Spotidrome pauses and arms a one-time resume for the next Bluetooth output that
 connects. A manual pause clears that pending resume.
 
-## Production deployment
+### Serving the browser build (optional)
 
-In production there is no Vite dev proxy, so the app talks to `serverUrl`
-(the address you entered on the login screen) directly. The recommended setup
-is to serve the built `dist/` files **and** forward `/rest/*` to Navidrome from
-the same public origin/reverse proxy (e.g. Caddy or nginx) — that way `serverUrl`
-equals the app's own origin and every request is same-origin, so CORS never
-comes up. If Navidrome and this app must live on different origins in
-production, Navidrome needs CORS enabled for this app's origin instead.
-
-Example Caddy snippet for a same-origin setup:
+`npm run build` outputs a static SPA in `dist/`. Serve it from the same origin
+as Navidrome so `/rest/*` is same-origin, e.g. with Caddy:
 
 ```
 music.example.com {
@@ -120,22 +133,42 @@ music.example.com {
 }
 ```
 
-## Notes / limitations
+## Security notes
 
-- Credentials (server URL, username, password) are stored in **plaintext** in
-  the browser's `localStorage`. That's an intentional tradeoff for a
-  single-user homelab tool — don't use this on a shared or public machine.
-- No admin features, transcoding config, playlist-wide downloads, or
-  multi-user management — this is a personal-use SPA only.
+- On desktop, only the server URL and username are stored in local storage. The
+  password lives in the OS keyring. Older versions that stored it in plain
+  text are migrated automatically on first launch.
+- Android stores the login in plain text in the app's private WebView storage
+  to allow launches while offline.
+- The Subsonic API puts an MD5 login token (derived from the password, not
+  reversible to it) in every request URL, so use `https://` for anything
+  reachable from outside your home network.
+
+## Limitations
+
+- No admin features, transcoding settings or multi-user management.
+- The Flatpak (`flatpak/org.spotidrome.app.yml`) builds everything from source
+  on the GNOME 51 runtime, with an audio-only mpv bundled. GNOME 51 is the last
+  runtime with webkit2gtk-4.1 (supported until about September 2027). It
+  downloads npm/cargo packages during the build, so it's for local builds, not
+  Flathub as-is. Build it from the `flatpak/` folder with:
+  `flatpak-builder --user --install --install-deps-from=flathub --force-clean build-dir org.spotidrome.app.yml`
 
 ## Project structure
 
 ```
 src/
-  api/subsonic.ts        Typed Subsonic API client (auth, all endpoints used by the app)
-  types/subsonic.ts       Subsonic response types
-  store/                  Zustand stores: auth, player, library (starred), playlists
-  hooks/                  useCredentials, useDebouncedValue, useKeyboardShortcuts
-  components/             Sidebar, PlayerBar, AudioEngine, QueuePanel, TrackList, AlbumCard, ...
-  pages/                  Home, Search, AlbumView, ArtistView, Library, PlaylistView, LoginScreen
+  api/          subsonic.ts (Subsonic client), lrclib.ts (lyrics fallback + LRC parser)
+  store/        Zustand stores: auth, player, library, playlists, equalizer, settings, theme, toasts
+  hooks/        useScrobbler, useMediaControls, useKeyboardShortcuts, useCredentials, useDebouncedValue
+  components/   AppShell, Sidebar, PlayerBar, AudioEngine, QueuePanel, EqualizerPanel,
+                NowPlayingView, LyricsPanel, TrackList, Toasts, ...
+  pages/        Home, Search, Artists, Albums, AlbumView, ArtistView, Favorites,
+                Library, PlaylistView, Settings, LoginScreen
+  utils/        platformFetch (Tauri HTTP client), secretStore (keyring), formatting, sorting
+src-tauri/src/
+  audio.rs      mpv process + JSON IPC (playback, seeking, volume, equalizer)
+  secrets.rs    keyring access (password storage)
+  media.rs      MPRIS media controls + track-change notifications
+  lib.rs        Tauri setup, single-instance plugin, command registration
 ```
