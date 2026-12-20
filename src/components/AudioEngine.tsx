@@ -2,7 +2,17 @@ import { useEffect, useRef } from "react";
 import { useAuthStore } from "../store/authStore";
 import { usePlayerStore } from "../store/playerStore";
 import { getDirectStreamUrl, getStreamUrl } from "../api/subsonic";
-import { isTauriApp } from "../utils/platformFetch";
+import { isAndroidTauriApp, isTauriApp } from "../utils/platformFetch";
+import { useOfflineStore } from "../store/offlineStore";
+import {
+  getAndroidPlayerState,
+  configureAndroid,
+  loadAndroidTrack,
+  pauseAndroid,
+  playAndroid,
+  seekAndroid,
+  setAndroidVolume,
+} from "../native/nativePlayer";
 import { useScrobbler } from "../hooks/useScrobbler";
 import { useMediaControls } from "../hooks/useMediaControls";
 import { useEqStore } from "../store/eqStore";
@@ -24,12 +34,109 @@ import { usePlayerPersistence } from "../hooks/usePlayerPersistence";
  */
 export default function AudioEngine() {
   useScrobbler();
-  useMediaControls();
   usePlayerPersistence();
+  // Android playback and queue advancement belong to the native service.
+  if (isAndroidTauriApp()) return <AndroidAudioEngine />;
   return isTauriApp() ? <NativeAudioEngine /> : <WebAudioEngine />;
 }
 
+function AndroidAudioEngine() {
+  const credentials = useAuthStore((s) => s.credentials);
+  const bluetoothAutoResume = useSettingsStore((s) => s.bluetoothAutoResume);
+  useEffect(() => { configureAndroid(bluetoothAutoResume).catch(console.error); }, [bluetoothAutoResume]);
+
+  useEffect(() => {
+    if (!credentials) return;
+    let syncing = false;
+    let disposed = false;
+    let pending = 0;
+    let polling = false;
+    let revision = 0;
+    let commands = Promise.resolve();
+    const enqueue = (action: () => Promise<unknown>) => {
+      pending++;
+      revision++;
+      commands = commands.then(async () => { if (!disposed) await action(); })
+        .catch((error) => {
+          console.error("Android playback command failed", error);
+          syncing = true;
+          usePlayerStore.setState({ isPlaying: false });
+          syncing = false;
+        }).finally(() => { pending--; });
+    };
+    const load = (state: ReturnType<typeof usePlayerStore.getState>, keepPosition: boolean) => {
+      enqueue(async () => {
+        const tracks = await Promise.all(state.queue.map(async (song) => {
+          const local = await useOfflineStore.getState().localPath(song.id);
+          return {
+            id: song.queueId,
+            url: local ?? getDirectStreamUrl(credentials, song.id),
+            title: song.title, artist: song.artist ?? "", album: song.album ?? "",
+          };
+        }));
+        if (disposed) return;
+        await loadAndroidTrack({
+          tracks,
+          startIndex: Math.max(0, state.currentIndex),
+          positionSeconds: keepPosition ? state.currentTime : 0,
+          playWhenReady: state.isPlaying,
+          repeat: state.repeat,
+        });
+        if (disposed || !tracks.length) return;
+        const current = usePlayerStore.getState();
+        if (state.resumeAt !== null && current.playToken === state.playToken && current.resumeAt === state.resumeAt) {
+          current.consumeResume();
+        }
+        await setAndroidVolume(state.volume);
+      });
+    };
+    const initial = usePlayerStore.getState();
+    if (initial.queue.length && !initial.trackFinished) load(initial, true);
+    const unsubscribe = usePlayerStore.subscribe((state, previous) => {
+      if (syncing) return;
+      const reloaded = state.playToken !== previous.playToken;
+      if (
+        reloaded || state.queue !== previous.queue ||
+        state.currentIndex !== previous.currentIndex || state.repeat !== previous.repeat
+      ) {
+        if (!state.trackFinished || !state.queue.length) {
+          const sameTrack = state.queue[state.currentIndex]?.queueId === previous.queue[previous.currentIndex]?.queueId;
+          load(state, reloaded || sameTrack);
+        }
+      } else if (state.isPlaying !== previous.isPlaying) {
+        enqueue(() => state.isPlaying ? playAndroid() : pauseAndroid());
+      }
+      if (state.volume !== previous.volume) enqueue(() => setAndroidVolume(state.volume));
+      if (state.seekRequest !== null && state.seekRequest !== previous.seekRequest) {
+        const seconds = state.seekRequest;
+        enqueue(() => seekAndroid(seconds));
+        state.clearSeekRequest();
+      }
+    });
+    const timer = window.setInterval(async () => {
+      if (pending || polling || !usePlayerStore.getState().queue.length) return;
+      polling = true;
+      const requestRevision = revision;
+      try {
+        const state = await getAndroidPlayerState();
+        if (disposed || pending || requestRevision !== revision) return;
+        const store = usePlayerStore.getState();
+        const index = store.queue.findIndex((song) => song.queueId === state.mediaId);
+        if (index < 0) return;
+        syncing = true;
+        usePlayerStore.setState({ currentIndex: index, isPlaying: state.playWhenReady,
+          currentTime: state.positionSeconds, duration: state.durationSeconds });
+        syncing = false;
+      } catch { /* A transient controller disconnect is retried next tick. */ }
+      finally { polling = false; }
+    }, 500);
+    return () => { disposed = true; unsubscribe(); window.clearInterval(timer); };
+  }, [credentials]);
+  return null;
+}
+
 function NativeAudioEngine() {
+  useMediaControls();
   const credentials = useAuthStore((s) => s.credentials);
   // Guards against skipping forever when every track fails (dead server,
   // missing mpv). Reset whenever a track actually loads.
@@ -202,6 +309,8 @@ function WebAudioEngine() {
   const setDuration = usePlayerStore((s) => s.setDuration);
   const clearSeekRequest = usePlayerStore((s) => s.clearSeekRequest);
   const next = usePlayerStore((s) => s.next);
+  const offlineTracks = useOfflineStore((s) => s.tracks);
+  const playbackUrl = useOfflineStore((s) => s.playbackUrl);
   const playToken = usePlayerStore((s) => s.playToken);
   const hasTrack = currentTrack !== undefined;
   const hadTrack = useRef(false);
@@ -212,13 +321,13 @@ function WebAudioEngine() {
     if (!audio || !credentials || !currentTrack) return;
     if (usePlayerStore.getState().trackFinished) return;
 
-    audio.src = getStreamUrl(credentials, currentTrack.id);
+    audio.src = playbackUrl(currentTrack.id) ?? getStreamUrl(credentials, currentTrack.id);
     audio.currentTime = 0;
     if (isPlaying) {
       audio.play().catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentTrack?.queueId, playToken, credentials]);
+  }, [currentTrack?.queueId, playToken, credentials, offlineTracks, playbackUrl]);
 
   // Stop and unload when the queue is cleared (e.g. logout).
   useEffect(() => {

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { SubsonicCredentials } from "../api/subsonic";
 import { usePlayerStore } from "./playerStore";
 import { showError } from "./toastStore";
+import { isAndroidTauriApp } from "../utils/platformFetch";
 import {
   accountKey,
   deletePassword,
@@ -11,9 +12,8 @@ import {
   savePassword,
 } from "../utils/secretStore";
 
-// Only the server URL and username live in localStorage. The password goes
-// to the OS keyring (KWallet) in the desktop app, and is never written to
-// disk anywhere else.
+// Desktop passwords go to the OS keyring. Android keeps its existing login in
+// the app's private WebView storage so it can start without a network.
 const STORAGE_KEY = "spotidrome.config";
 
 interface SavedServer {
@@ -21,7 +21,7 @@ interface SavedServer {
   username: string;
 }
 
-/** Older versions also stored `password` here in plain text. */
+/** Android and older versions store `password` here in plain text. */
 type StoredConfig = SavedServer & { password?: string };
 
 function readStored(): StoredConfig | null {
@@ -77,10 +77,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const server = { serverUrl: stored.serverUrl, username: stored.username };
       const account = accountKey(server.serverUrl, server.username);
 
-      // One-time migration from older versions: move the plain-text password
-      // into the keyring and remove it from localStorage either way.
       if (typeof stored.password === "string" && stored.password) {
         const password = stored.password;
+        if (isAndroidTauriApp()) {
+          set({
+            status: "ready",
+            credentials: { ...server, password },
+            isConfigured: true,
+            savedServer: server,
+          });
+          return;
+        }
+        // Remove the legacy plain-text password even when migration fails.
         writeServer(server);
         let notice: string | null = null;
         if (keyringAvailable()) {
@@ -134,6 +142,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setCredentials: async (creds) => {
     const server = { serverUrl: creds.serverUrl, username: creds.username };
+    if (isAndroidTauriApp()) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...server, password: creds.password }));
+      set({ credentials: creds, isConfigured: true, savedServer: server, notice: null });
+      return;
+    }
     writeServer(server);
     let failure: unknown = null;
     try {

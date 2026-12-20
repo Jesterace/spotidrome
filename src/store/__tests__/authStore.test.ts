@@ -92,4 +92,18 @@ describe("password storage", () => {
     expect(localStorage.getItem(KEY)).not.toContain("web");
     expect(keyring.entries.size).toBe(0);
   });
+
+  it("Android restores its saved login without the desktop keyring", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Android" });
+    try {
+      const A = await startApp();
+      await A.getState().setCredentials({ ...server, password: "offline" });
+      const restarted = await startApp();
+      expect(restarted.getState().isConfigured).toBe(true);
+      expect(restarted.getState().credentials?.password).toBe("offline");
+      expect(keyring.entries.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

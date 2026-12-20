@@ -7,7 +7,7 @@ import RangeSlider from "./RangeSlider";
 import { formatDuration } from "../utils/format";
 import { SlidersVertical } from "lucide-react";
 import { useEqStore } from "../store/eqStore";
-import { isTauriApp } from "../utils/platformFetch";
+import { isAndroidTauriApp, isTauriApp } from "../utils/platformFetch";
 import {
   PlayIcon,
   PauseIcon,
@@ -63,7 +63,7 @@ export default function PlayerBar() {
   const isStarred = currentTrack ? starredSongIds.has(currentTrack.id) : false;
 
   return (
-    <footer className="grid h-[90px] shrink-0 grid-cols-3 items-center gap-4 border-t border-border bg-panel px-4">
+    <footer className="grid h-[90px] shrink-0 grid-cols-3 items-center gap-4 border-t border-border bg-panel px-4 max-md:h-16 max-md:grid-cols-[1fr_auto] max-md:px-3">
       {/* Now playing */}
       <div className="flex min-w-0 items-center gap-3">
         {currentTrack ? (
@@ -78,7 +78,7 @@ export default function PlayerBar() {
               <CoverImage
                 src={getCoverArtUrl(credentials, currentTrack.coverArt, 80)}
                 alt={currentTrack.album ?? currentTrack.title}
-                className="h-14 w-14"
+                className="h-14 w-14 max-md:h-11 max-md:w-11"
                 rounded="sm"
               />
             </button>
@@ -89,7 +89,7 @@ export default function PlayerBar() {
             <button
               type="button"
               onClick={() => toggleStarSong(credentials, currentTrack)}
-              className={`ml-1 shrink-0 rounded-full p-1 transition hover:scale-110 ${
+              className={`ml-1 shrink-0 rounded-full p-1 transition hover:scale-110 max-md:hidden ${
                 isStarred ? "text-spotify-green" : "text-text-faint hover:text-text-primary"
               }`}
               aria-label={isStarred ? "Unstar" : "Star"}
@@ -104,8 +104,8 @@ export default function PlayerBar() {
       </div>
 
       {/* Transport + seek */}
-      <div className="flex flex-col items-center gap-1.5">
-        <div className="flex items-center gap-5">
+      <div className="flex flex-col items-center gap-1.5 max-md:flex-row max-md:gap-3">
+        <div className="flex items-center gap-5 max-md:gap-3">
           <IconButton
             active={shuffle}
             onClick={toggleShuffle}
@@ -139,7 +139,7 @@ export default function PlayerBar() {
             {repeat === "one" ? <RepeatOneIcon /> : <RepeatIcon />}
           </IconButton>
         </div>
-        <div className="flex w-full max-w-xl items-center gap-2 text-xs text-text-faint">
+        <div className="flex w-full max-w-xl items-center gap-2 text-xs text-text-faint max-md:hidden">
           <span className="w-10 text-right">{formatDuration(currentTime)}</span>
           <RangeSlider
             min={0}
@@ -156,9 +156,9 @@ export default function PlayerBar() {
       </div>
 
       {/* Volume + queue */}
-      <div className="flex items-center justify-end gap-3">
+      <div className="flex items-center justify-end gap-3 max-md:hidden">
         {/* The equalizer runs in mpv, so it only exists in the desktop app. */}
-        {isTauriApp() && (
+        {isTauriApp() && !isAndroidTauriApp() && (
           <IconButton
             active={isEqOpen || eqEnabled}
             onClick={handleToggleEq}
