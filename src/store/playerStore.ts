@@ -34,6 +34,20 @@ function shuffleAround(items: QueueItem[], keepIndex: number): QueueItem[] {
   return [items[keepIndex], ...shuffled(items.filter((_, i) => i !== keepIndex))];
 }
 
+/**
+ * Index of the song that plays by itself once the current one ends, or null
+ * if playback stops there. The desktop app gives this song to mpv in advance
+ * so there's no gap, so it must always agree with `next(true)`.
+ */
+export function autoNextIndex(
+  s: Pick<PlayerState, "queue" | "currentIndex" | "repeat">,
+): number | null {
+  if (s.queue.length === 0 || s.currentIndex < 0) return null;
+  if (s.repeat === "one") return s.currentIndex;
+  if (s.currentIndex + 1 < s.queue.length) return s.currentIndex + 1;
+  return s.repeat === "all" ? 0 : null;
+}
+
 interface PlayerState {
   originalQueue: QueueItem[];
   queue: QueueItem[];
@@ -216,16 +230,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       return;
     }
 
-    let nextIndex = currentIndex + 1;
-    if (nextIndex >= queue.length) {
-      if (repeat === "all") {
-        nextIndex = 0;
-      } else if (auto) {
-        set({ isPlaying: false, trackFinished: true });
-        return;
-      } else {
-        return;
-      }
+    // Skipping by hand moves on even when repeating one song.
+    const nextIndex = autoNextIndex({ queue, currentIndex, repeat: repeat === "one" ? "off" : repeat });
+    if (nextIndex === null) {
+      if (auto) set({ isPlaying: false, trackFinished: true });
+      return;
     }
     set({
       currentIndex: nextIndex,

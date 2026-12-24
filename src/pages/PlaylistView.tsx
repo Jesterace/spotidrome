@@ -6,6 +6,7 @@ import type { SubsonicPlaylistWithSongs } from "../types/subsonic";
 import CoverImage from "../components/CoverImage";
 import TrackList from "../components/TrackList";
 import BackButton from "../components/BackButton";
+import DownloadAllButton from "../components/DownloadAllButton";
 import { PlayIcon, ShuffleIcon } from "../components/icons";
 import { usePlayerStore } from "../store/playerStore";
 import { usePlaylistStore } from "../store/playlistStore";
@@ -119,6 +120,7 @@ export default function PlaylistView() {
         >
           <ShuffleIcon className="h-6 w-6" />
         </button>
+        <DownloadAllButton songs={songs} />
         <button
           type="button"
           onClick={handleDeletePlaylist}

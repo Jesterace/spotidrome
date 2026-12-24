@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Play, AudioLines, MoreHorizontal, Clock } from "lucide-react";
+import { Play, AudioLines, MoreHorizontal, Clock, Download, LoaderCircle, CircleAlert } from "lucide-react";
 import { useCredentials } from "../hooks/useCredentials";
 import { getCoverArtUrl, subsonicApi } from "../api/subsonic";
 import { usePlayerStore } from "../store/playerStore";
@@ -10,6 +10,8 @@ import { HeartIcon } from "./icons";
 import { formatDuration } from "../utils/format";
 import type { SubsonicSong } from "../types/subsonic";
 import { showError, showInfo } from "../store/toastStore";
+import { useOfflineStore } from "../store/offlineStore";
+import { isTauriApp } from "../utils/platformFetch";
 
 interface TrackListProps {
   songs: SubsonicSong[];
@@ -39,6 +41,7 @@ export default function TrackList({
   const starredSongIds = useLibraryStore((s) => s.starredSongIds);
   const toggleStarSong = useLibraryStore((s) => s.toggleStarSong);
   const { playlists, loaded, loadPlaylists } = usePlaylistStore();
+  const offlineTracks = useOfflineStore((s) => s.tracks);
 
   const [openMenuIndex, setOpenMenuIndex] = useState<number | null>(null);
   const [submenuOpen, setSubmenuOpen] = useState(false);
@@ -74,6 +77,17 @@ export default function TrackList({
     }
   }
 
+  async function toggleDownload(song: SubsonicSong) {
+    setOpenMenuIndex(null);
+    const { tracks, download, remove } = useOfflineStore.getState();
+    const downloaded = tracks[song.id]?.status === "downloaded";
+    try {
+      await (downloaded ? remove(song.id) : download(credentials, song));
+    } catch (err) {
+      showError(`Couldn't ${downloaded ? "remove the download of" : "download"} ${song.title}`, err);
+    }
+  }
+
   if (songs.length === 0) {
     return <p className="px-1 py-6 text-sm text-text-subtle">No tracks.</p>;
   }
@@ -98,6 +112,7 @@ export default function TrackList({
           const isCurrent = currentTrack?.id === song.id && currentTrack !== undefined;
           const isStarred = starredSongIds.has(song.id);
           const menuOpen = openMenuIndex === index;
+          const offline = offlineTracks[song.id];
 
           return (
             <tr
@@ -156,7 +171,10 @@ export default function TrackList({
                 </button>
               </td>
               <td className="px-3 py-2.5 text-right text-text-subtle">
-                {formatDuration(song.duration)}
+                <span className="flex items-center justify-end gap-2">
+                  {offline && <DownloadStatus status={offline.status} />}
+                  {formatDuration(song.duration)}
+                </span>
               </td>
               <td className="relative px-2 py-2.5">
                 <button
@@ -178,6 +196,11 @@ export default function TrackList({
                     <MenuItem onClick={() => { addToQueue(song); setOpenMenuIndex(null); }}>
                       Add to queue
                     </MenuItem>
+                    {isTauriApp() && offline?.status !== "downloading" && (
+                      <MenuItem onClick={() => toggleDownload(song)}>
+                        {offline?.status === "downloaded" ? "Remove download" : "Download"}
+                      </MenuItem>
+                    )}
                     <div className="relative">
                       <MenuItem onClick={() => setSubmenuOpen((v) => !v)}>
                         Add to playlist ▸
@@ -223,6 +246,16 @@ export default function TrackList({
       </tbody>
     </table>
   );
+}
+
+function DownloadStatus({ status }: { status: "downloading" | "downloaded" | "failed" }) {
+  if (status === "downloading") {
+    return <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-label="Downloading" />;
+  }
+  if (status === "failed") {
+    return <CircleAlert className="h-3.5 w-3.5 text-red-400" aria-label="Download failed" />;
+  }
+  return <Download className="h-3.5 w-3.5 text-spotify-green" aria-label="Downloaded" />;
 }
 
 function MenuItem({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {

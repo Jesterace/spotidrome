@@ -6,6 +6,7 @@ import type { SubsonicAlbumWithSongs } from "../types/subsonic";
 import CoverImage from "../components/CoverImage";
 import TrackList from "../components/TrackList";
 import BackButton from "../components/BackButton";
+import DownloadAllButton from "../components/DownloadAllButton";
 import { PlayIcon, ShuffleIcon, HeartIcon } from "../components/icons";
 import { usePlayerStore } from "../store/playerStore";
 import { useLibraryStore } from "../store/libraryStore";
@@ -122,6 +123,7 @@ export default function AlbumView() {
         >
           <HeartIcon filled={isStarred} className="h-7 w-7" />
         </button>
+        <DownloadAllButton songs={songs} />
       </div>
 
       <div className="px-6 sm:px-8">

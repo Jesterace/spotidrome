@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { Home, Search, Library, Users, Disc3, Plus, Settings, ChevronRight } from "lucide-react";
+import { Home, Search, Library, Users, Disc3, Plus, Settings, ChevronRight, Download } from "lucide-react";
 import { useCredentials } from "../hooks/useCredentials";
 import { usePlaylistStore } from "../store/playlistStore";
 import { HeartIcon } from "./icons";
+import { isTauriApp } from "../utils/platformFetch";
 
 const PLAYLISTS_OPEN_KEY = "spotidrome.sidebar.playlistsOpen";
 
@@ -86,6 +87,12 @@ export default function Sidebar() {
           <Library className="h-6 w-6 shrink-0" />
           <span className="max-md:hidden">Your Library</span>
         </NavLink>
+        {isTauriApp() && (
+          <NavLink to="/downloads" className={navLinkClass}>
+            <Download className="h-6 w-6 shrink-0" />
+            <span className="max-md:hidden">Downloads</span>
+          </NavLink>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-1 overflow-hidden rounded-lg bg-panel p-2">

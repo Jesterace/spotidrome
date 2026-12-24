@@ -2,6 +2,7 @@ use tauri::Manager;
 
 mod audio;
 mod media;
+mod offline;
 mod secrets;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -24,6 +25,7 @@ pub fn run() {
     .plugin(tauri_plugin_opener::init())
     .invoke_handler(tauri::generate_handler![
       audio::audio_play,
+      audio::audio_set_next,
       audio::audio_pause,
       audio::audio_resume,
       audio::audio_stop,
@@ -31,6 +33,8 @@ pub fn run() {
       audio::audio_seek,
       audio::audio_set_equalizer,
       audio::audio_set_replaygain,
+      offline::offline_download,
+      offline::offline_remove,
       secrets::secret_get,
       secrets::secret_set,
       secrets::secret_delete,

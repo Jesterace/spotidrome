@@ -20,6 +20,11 @@ Built for personal/homelab use on Linux (developed on EndeavourOS / KDE Plasma).
 - **Playback:** play/pause, prev/next, seek, shuffle, repeat (off/all/one),
   volume, queue panel with click-to-jump and drag-to-reorder, full-screen
   Now Playing view
+- **Gapless playback:** the next song is loaded ahead of time, so albums play
+  through without a pause between songs
+- **Downloads:** save songs, albums or playlists to this computer and play them
+  without the server (from the Downloads page); they're used automatically
+  wherever the song is played
 - **10-band equalizer** (31 Hz–16 kHz, ±12 dB) with presets, applied as an mpv
   audio filter with automatic pre-gain so boosts don't clip
 - **Volume levelling:** ReplayGain per song or per album (from the files'

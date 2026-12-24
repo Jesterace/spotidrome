@@ -188,6 +188,14 @@ export function getDirectStreamUrl(
   return mediaUrl(creds, "stream", { id: songId }, true);
 }
 
+/** An absolute URL of the original file, for the desktop app's downloads. */
+export function getDirectDownloadUrl(
+  creds: SubsonicCredentials,
+  songId: string,
+): string {
+  return mediaUrl(creds, "download", { id: songId }, true);
+}
+
 export const subsonicApi = {
   async ping(creds: SubsonicCredentials): Promise<void> {
     await request(creds, "ping");
