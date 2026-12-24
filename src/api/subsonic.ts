@@ -96,9 +96,10 @@ async function request<T extends Record<string, unknown>>(
   try {
     const platformFetch = await getPlatformFetch();
     res = await platformFetch(url);
-  } catch {
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
     throw new SubsonicApiError(
-      "Could not reach the Navidrome server. Check the server URL and your network connection.",
+      `Could not reach the Navidrome server (${reason}). Check the server URL and your network connection.`,
     );
   }
 
@@ -223,12 +224,15 @@ export const subsonicApi = {
     return data.artist;
   },
 
-  /** Bio + similar artists; similar artists are limited to ones in the library. */
-  async getArtistInfo2(creds: SubsonicCredentials, id: string) {
+  /**
+   * Bio + similar artists. By default similar artists are limited to ones in
+   * the library; includeNotPresent adds ones you don't have (name only).
+   */
+  async getArtistInfo2(creds: SubsonicCredentials, id: string, includeNotPresent = false) {
     const data = await request<{ artistInfo2: SubsonicArtistInfo2 }>(
       creds,
       "getArtistInfo2",
-      { id, count: 12, includeNotPresent: false },
+      { id, count: 20, includeNotPresent },
     );
     return data.artistInfo2 ?? {};
   },

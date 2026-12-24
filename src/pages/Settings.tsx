@@ -6,6 +6,7 @@ import {
   type TrackNotificationMode,
 } from "../store/settingsStore";
 import { isTauriApp } from "../utils/platformFetch";
+import LidarrSettings from "../components/LidarrSettings";
 
 const BUILD_TIME_LABEL = new Date(__BUILD_TIME__).toLocaleString(undefined, {
   dateStyle: "medium",
@@ -118,6 +119,12 @@ export default function Settings() {
           </Row>
         )}
       </Section>
+
+      {isTauriApp() && (
+        <Section title="Lidarr">
+          <LidarrSettings />
+        </Section>
+      )}
 
       <Section title="About">
         <Row label="Version">

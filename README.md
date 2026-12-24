@@ -13,6 +13,10 @@ Built for personal/homelab use on Linux (developed on EndeavourOS / KDE Plasma).
   Your Library, live search across songs/albums/artists
 - **Artist info:** Last.fm biography (with "Read more" opening in your
   browser) and similar artists from your library on each artist page
+- **Lidarr integration:** artist pages list similar artists you don't have;
+  "Add to Lidarr" adds them for new releases only (nothing is downloaded until
+  you pick albums in Lidarr). Set up in Settings › Lidarr; the API key is kept
+  in the keyring
 - **Playback:** play/pause, prev/next, seek, shuffle, repeat (off/all/one),
   volume, queue panel with click-to-jump and drag-to-reorder, full-screen
   Now Playing view
