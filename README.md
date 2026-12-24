@@ -44,9 +44,10 @@ Built for personal/homelab use on Linux (developed on EndeavourOS / KDE Plasma).
   volume are restored on launch (paused, ready to resume)
 - **Single instance:** launching it again highlights the running window instead
   of starting a second copy
-- **Secure login:** the password is stored in the system keyring (KWallet /
+- **Desktop login:** the password is stored in the system keyring (KWallet /
   GNOME Keyring), never in plain text
 - **Version info:** Settings › About shows the version and build time
+- **Android:** phone navigation, offline downloads, background playback and Bluetooth controls
 
 ## Requirements
 
@@ -92,7 +93,7 @@ npm run desktop:dev   # desktop app with hot reload
 npm run dev           # browser-only, http://localhost:5199
 npm run lint          # oxlint
 npm run build         # type-check (strict) + production web build
-npm test              # unit tests (Vitest)
+npm test              # unit tests (Vitest and Node)
 npm run test:rust     # Rust unit tests (equalizer filter)
 ```
 
@@ -106,6 +107,22 @@ In dev, requests go through Vite's proxy, which avoids CORS. In the browser
 build there is no mpv (it falls back to an HTML5 `<audio>` element, without the
 equalizer) and no keyring, so the password is never saved — you log in each
 session.
+
+### Android development
+
+The Android shell reuses the React UI and stores downloaded originals in the
+app's private data directory. Install the Android Studio SDK/NDK and Rust Android
+targets, then initialize and run the Tauri project:
+
+```bash
+npm run tauri android init
+npm run tauri android dev
+```
+
+Android playback runs through Media3, including background playback and
+lock-screen controls. If the active Bluetooth output disconnects during music,
+Spotidrome pauses and arms a one-time resume for the next Bluetooth output that
+connects. A manual pause clears that pending resume.
 
 ### Serving the browser build (optional)
 
@@ -127,17 +144,18 @@ music.example.com {
 
 ## Security notes
 
-- Only the server URL and username are stored in the app's local storage; the
+- On desktop, only the server URL and username are stored in local storage. The
   password lives in the OS keyring. Older versions that stored it in plain
   text are migrated automatically on first launch.
+- Android stores the login in plain text in the app's private WebView storage
+  to allow launches while offline.
 - The Subsonic API puts an MD5 login token (derived from the password, not
   reversible to it) in every request URL, so use `https://` for anything
   reachable from outside your home network.
 
 ## Limitations
 
-- No admin features, transcoding settings, offline downloads or multi-user
-  management.
+- No admin features, transcoding settings or multi-user management.
 - The Flatpak (`flatpak/org.spotidrome.app.yml`) builds everything from source
   on the GNOME 51 runtime, with an audio-only mpv bundled. GNOME 51 is the last
   runtime with webkit2gtk-4.1 (supported until about September 2027). It

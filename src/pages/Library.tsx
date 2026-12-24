@@ -18,6 +18,11 @@ export default function Library() {
     <div className="px-6 pb-8 pt-6 sm:px-8">
       <h1 className="mb-6 text-2xl font-bold text-text-primary">Your Library</h1>
 
+      <div className="mb-6 flex flex-wrap gap-3">
+        {[["/albums", "Albums"], ["/artists", "Artists"], ["/favorites", "Favorites"], ["/downloads", "Downloads"]].map(([path, label]) => (
+          <button key={path} type="button" onClick={() => navigate(path)} className="rounded-full bg-panel-raised px-4 py-3 text-sm text-text-primary">{label}</button>
+        ))}
+      </div>
       {playlists.length === 0 ? (
         <p className="text-text-subtle">
           No playlists yet. Create one from the sidebar to see it here.

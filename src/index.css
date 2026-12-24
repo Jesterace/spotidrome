@@ -68,6 +68,22 @@ body,
     sans-serif;
 }
 
+body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 767px) {
+  button,
+  a {
+    min-height: 44px;
+  }
+
+  table {
+    table-layout: fixed;
+  }
+}
+
 * {
   box-sizing: border-box;
 }

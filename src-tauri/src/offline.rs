@@ -2,8 +2,10 @@
 //! so they can be played without the server.
 
 use std::fs;
+#[cfg(not(target_os = "android"))]
 use std::io::Write;
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "android"))]
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
@@ -30,7 +32,8 @@ fn track_path(directory: &Path, track_id: &str, extension: &str) -> Result<PathB
 }
 
 /// Downloads into a ".part" file first, so a file under its final name is
-/// always complete.
+/// always complete. (Android downloads through its native plugin instead.)
+#[cfg(not(target_os = "android"))]
 async fn download_to(url: &str, destination: &Path) -> Result<(), String> {
   let directory = destination.parent().ok_or("invalid download path")?;
   fs::create_dir_all(directory).map_err(|e| e.to_string())?;
@@ -49,6 +52,7 @@ async fn download_to(url: &str, destination: &Path) -> Result<(), String> {
   result
 }
 
+#[cfg(not(target_os = "android"))]
 async fn fetch(url: &str, partial: &Path) -> Result<(), String> {
   // Errors must not carry the address: it contains the login token.
   let describe = |e: reqwest::Error| e.without_url().to_string();
@@ -66,9 +70,20 @@ async fn fetch(url: &str, partial: &Path) -> Result<(), String> {
     .headers()
     .get(reqwest::header::CONTENT_TYPE)
     .and_then(|value| value.to_str().ok())
-    .unwrap_or_default();
-  if content_type.contains("json") || content_type.contains("xml") {
+    .unwrap_or_default()
+    .split(';')
+    .next()
+    .unwrap_or_default()
+    .trim()
+    .to_ascii_lowercase();
+  if content_type.contains("json") || content_type.contains("xml") || content_type.starts_with("text/") {
     return Err("Navidrome refused the download (is downloading allowed for your user?)".into());
+  }
+  // A smaller copy was asked for; don't save the original under an MP3 name.
+  let expects_mp3 = reqwest::Url::parse(url)
+    .is_ok_and(|url| url.query_pairs().any(|(key, value)| key == "format" && value == "mp3"));
+  if expects_mp3 && !matches!(content_type.as_str(), "audio/mpeg" | "audio/mp3" | "audio/x-mp3") {
+    return Err("Navidrome did not return MP3 audio. Enable MP3 transcoding on the server or choose Original download quality.".into());
   }
 
   let mut file = fs::File::create(partial).map_err(|e| e.to_string())?;
@@ -101,15 +116,51 @@ pub async fn offline_download(
   url: String,
   track_id: String,
   extension: String,
+  wifi_only: bool,
 ) -> Result<String, String> {
   let destination = track_path(&offline_dir(&app)?, &track_id, &extension)?;
-  download_to(&url, &destination).await?;
-  Ok(destination.to_string_lossy().into_owned())
+  #[cfg(target_os = "android")]
+  {
+    use tauri_plugin_native_player::{DownloadRequest, NativePlayerExt};
+    app
+      .native_player()
+      .download(DownloadRequest {
+        url,
+        path: destination.to_string_lossy().into_owned(),
+        wifi_only,
+      })
+      .map(|result| result.path)
+      .map_err(|error| error.to_string())
+  }
+  #[cfg(not(target_os = "android"))]
+  {
+    let _ = wifi_only;
+    download_to(&url, &destination).await?;
+    Ok(destination.to_string_lossy().into_owned())
+  }
 }
 
 #[tauri::command]
 pub async fn offline_remove(app: AppHandle, path: String) -> Result<(), String> {
   remove_from(&offline_dir(&app)?, Path::new(&path))
+}
+
+/// Size of a finished download; 0 if it's missing, partial or not ours.
+fn size_in(directory: &Path, path: &Path) -> Result<u64, String> {
+  if path.parent() != Some(directory) || path.extension().is_some_and(|e| e == "part") {
+    return Ok(0);
+  }
+  match fs::symlink_metadata(path) {
+    Ok(meta) if meta.is_file() => Ok(meta.len()),
+    Ok(_) => Ok(0),
+    Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(0),
+    Err(error) => Err(error.to_string()),
+  }
+}
+
+#[tauri::command]
+pub async fn offline_file_size(app: AppHandle, path: String) -> Result<u64, String> {
+  size_in(&offline_dir(&app)?, Path::new(&path))
 }
 
 #[cfg(test)]
@@ -164,6 +215,28 @@ mod tests {
       assert!(!error.contains("secret"), "{error}");
       assert_eq!(files_in(dir.path()), 0, "{response}");
     }
+  }
+
+  #[test]
+  fn smaller_copies_must_really_be_mp3() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.mp3");
+    let flac = serve("HTTP/1.1 200 OK\r\nContent-Type: audio/flac\r\nContent-Length: 5\r\n\r\nmusic");
+    assert!(download(&format!("{flac}&format=mp3"), &file).is_err());
+    assert_eq!(files_in(dir.path()), 0);
+    let mp3 = serve("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nContent-Length: 5\r\n\r\nmusic");
+    download(&format!("{mp3}&format=mp3"), &file).unwrap();
+    assert_eq!(size_in(dir.path(), &file).unwrap(), 5);
+  }
+
+  #[test]
+  fn only_finished_downloads_have_a_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let partial = dir.path().join("a.flac.part");
+    fs::write(&partial, "x").unwrap();
+    assert_eq!(size_in(dir.path(), &partial).unwrap(), 0);
+    assert_eq!(size_in(dir.path(), &dir.path().join("gone.flac")).unwrap(), 0);
+    assert_eq!(size_in(&dir.path().join("offline"), &partial).unwrap(), 0);
   }
 
   #[test]

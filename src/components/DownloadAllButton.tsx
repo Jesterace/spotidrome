@@ -3,7 +3,7 @@ import { useCredentials } from "../hooks/useCredentials";
 import { useOfflineStore } from "../store/offlineStore";
 import { showError, showInfo } from "../store/toastStore";
 import type { SubsonicSong } from "../types/subsonic";
-import { isTauriApp } from "../utils/platformFetch";
+import { isDesktopTauriApp } from "../utils/platformFetch";
 
 /** Saves a whole album or playlist to this computer (desktop app only). */
 export default function DownloadAllButton({ songs }: { songs: SubsonicSong[] }) {
@@ -11,7 +11,7 @@ export default function DownloadAllButton({ songs }: { songs: SubsonicSong[] }) 
   const tracks = useOfflineStore((s) => s.tracks);
   const downloadAll = useOfflineStore((s) => s.downloadAll);
 
-  if (!isTauriApp()) return null;
+  if (!isDesktopTauriApp()) return null;
 
   const busy = songs.some((song) => tracks[song.id]?.status === "downloading");
   const done = songs.length > 0 && songs.every((song) => tracks[song.id]?.status === "downloaded");

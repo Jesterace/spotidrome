@@ -1,3 +1,4 @@
+import { DOWNLOAD_QUALITIES, normalizeDownloadQuality } from "../utils/downloadQuality";
 import { useAuthStore } from "../store/authStore";
 import { useThemeStore, type Theme } from "../store/themeStore";
 import {
@@ -5,7 +6,7 @@ import {
   type ReplayGainMode,
   type TrackNotificationMode,
 } from "../store/settingsStore";
-import { isTauriApp } from "../utils/platformFetch";
+import { isDesktopTauriApp } from "../utils/platformFetch";
 import LidarrSettings from "../components/LidarrSettings";
 
 const BUILD_TIME_LABEL = new Date(__BUILD_TIME__).toLocaleString(undefined, {
@@ -31,6 +32,10 @@ export default function Settings() {
   const setTrackNotifications = useSettingsStore((s) => s.setTrackNotifications);
   const replayGain = useSettingsStore((s) => s.replayGain);
   const setReplayGain = useSettingsStore((s) => s.setReplayGain);
+
+  const settings = useSettingsStore();
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const hasDesktopPlayback = isDesktopTauriApp();
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-8 pt-6 sm:px-8">
@@ -77,6 +82,29 @@ export default function Settings() {
         </Row>
       </Section>
 
+      {isAndroid && <Section title="Driving and downloads">
+        <Row label="Resume on Bluetooth reconnect" description="Resume an interrupted session when Bluetooth audio reconnects. A manual pause cancels resume. Open the app to start a new session.">
+          <Toggle checked={settings.bluetoothAutoResume} onChange={settings.setBluetoothAutoResume} label="Resume on Bluetooth reconnect" />
+        </Row>
+        <Row label="Auto-download Liked Songs" description="Save Navidrome Liked Songs while the app is open. Unliking keeps downloaded music. Turn off to stop after the current song.">
+          <Toggle checked={settings.autoDownloadLiked} onChange={settings.setAutoDownloadLiked} label="Auto-download Liked Songs" />
+        </Row>
+        <Row label="Wi-Fi-only downloads" description="On by default. Turn off to allow cellular downloads. Use unmetered Wi-Fi for new downloads. If Wi-Fi drops, retry the download after reconnecting. Changes apply to the next download.">
+          <Toggle checked={settings.wifiOnlyDownloads} onChange={settings.setWifiOnlyDownloads} label="Wi-Fi-only downloads" />
+        </Row>
+      </Section>}
+      <Section title="Offline audio">
+        <div className="px-3 py-3">
+          <label htmlFor="download-quality" className="block text-sm font-medium text-text-primary">Download quality</label>
+          <select id="download-quality" value={settings.downloadQuality}
+            onChange={(event) => settings.setDownloadQuality(normalizeDownloadQuality(event.target.value))}
+            className="mt-3 min-h-11 w-full rounded-md border border-border bg-panel-raised px-3 text-sm text-text-primary">
+            {DOWNLOAD_QUALITIES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+          <p className="mt-2 text-xs text-text-subtle">{DOWNLOAD_QUALITIES.find((option) => option.value === settings.downloadQuality)?.detail}</p>
+          <p className="mt-2 text-xs text-text-faint">Applies to new downloads. To change a saved track, remove its download and download it again. Smaller copies require MP3 conversion on your Navidrome server. Your originals on the server stay unchanged.</p>
+        </div>
+      </Section>
       <Section title="Playback">
         <Row
           label="Scrobble plays to Navidrome"
@@ -84,7 +112,7 @@ export default function Settings() {
         >
           <Toggle checked={scrobbleEnabled} onChange={setScrobbleEnabled} label="Scrobble plays" />
         </Row>
-        {isTauriApp() && (
+        {hasDesktopPlayback && (
           <Row
             label="Track change notifications"
             description="A desktop notification with cover art when a new song starts."
@@ -101,7 +129,7 @@ export default function Settings() {
             </select>
           </Row>
         )}
-        {isTauriApp() && (
+        {hasDesktopPlayback && (
           <Row
             label="Volume levelling (ReplayGain)"
             description="Evens out loudness using ReplayGain tags in your files. Files without tags play unchanged."
@@ -120,7 +148,7 @@ export default function Settings() {
         )}
       </Section>
 
-      {isTauriApp() && (
+      {hasDesktopPlayback && (
         <Section title="Lidarr">
           <LidarrSettings />
         </Section>

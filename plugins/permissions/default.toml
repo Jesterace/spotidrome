@@ -1,0 +1,11 @@
+[default]
+description = "Default permissions for the plugin"
+permissions = [
+  "allow-load",
+  "allow-configure",
+  "allow-play",
+  "allow-pause",
+  "allow-seek",
+  "allow-set-volume",
+  "allow-state",
+]

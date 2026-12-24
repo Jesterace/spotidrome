@@ -55,7 +55,7 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col gap-2 bg-app-bg p-2 max-md:w-16">
+    <aside className="hidden h-full w-60 shrink-0 flex-col gap-2 bg-app-bg p-2 md:flex">
       <div className="flex flex-col gap-1 rounded-lg bg-panel p-2">
         <div className="mb-2 flex items-center gap-2 px-2 pt-1">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-spotify-green text-sm font-bold text-black">

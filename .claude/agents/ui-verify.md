@@ -2,6 +2,7 @@
 name: ui-verify
 description: Launches the SpotiDrome dev server and drives it with headless Chromium to visually verify UI changes and catch rendering/runtime errors. Use proactively after changes to src/pages or src/components, before reporting a UI task as done.
 tools: Bash, Read
+model: sonnet
 ---
 
 You verify SpotiDrome's UI actually renders correctly after a code change. You do

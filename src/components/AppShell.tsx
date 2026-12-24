@@ -1,3 +1,4 @@
+import { AutoDownloadLiked } from "./LikedDownloads";
 import { useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
@@ -10,6 +11,7 @@ import Toasts from "./Toasts";
 import { useCredentials } from "../hooks/useCredentials";
 import { useLibraryStore } from "../store/libraryStore";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
+import MobileNav from "./MobileNav";
 
 export default function AppShell() {
   const credentials = useCredentials();
@@ -21,7 +23,7 @@ export default function AppShell() {
   }, [credentials, loadStarred]);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-app-bg">
+    <div className="flex h-dvh flex-col overflow-hidden bg-app-bg">
       <div className="flex min-h-0 flex-1">
         <Sidebar />
         <main className="relative min-w-0 flex-1 overflow-y-auto">
@@ -31,8 +33,10 @@ export default function AppShell() {
         <EqualizerPanel />
       </div>
       <PlayerBar />
+      <MobileNav />
       <NowPlayingView />
       <AudioEngine />
+      <AutoDownloadLiked />
       <Toasts />
     </div>
   );

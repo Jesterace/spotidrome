@@ -1,3 +1,4 @@
+import LikedDownloads from "../components/LikedDownloads";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCredentials } from "../hooks/useCredentials";
@@ -29,6 +30,7 @@ export default function Favorites() {
     <div className="px-6 pb-8 pt-6 sm:px-8">
       <h1 className="mb-6 text-2xl font-bold text-text-primary">Favorites</h1>
 
+      <LikedDownloads />
       {nothingSaved && (
         <p className="text-text-subtle">
           Nothing starred yet. Tap the heart on a song or album to save it here.

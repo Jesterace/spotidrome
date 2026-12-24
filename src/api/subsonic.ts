@@ -1,3 +1,4 @@
+import { downloadProfile, type DownloadQuality } from "../utils/downloadQuality";
 import { md5 } from "js-md5";
 import { getPlatformFetch } from "../utils/platformFetch";
 import type {
@@ -188,12 +189,14 @@ export function getDirectStreamUrl(
   return mediaUrl(creds, "stream", { id: songId }, true);
 }
 
-/** An absolute URL of the original file, for the desktop app's downloads. */
+/** Original downloads bypass transcoding; smaller copies use the complete stream. */
 export function getDirectDownloadUrl(
   creds: SubsonicCredentials,
   songId: string,
+  quality: DownloadQuality = "original",
 ): string {
-  return mediaUrl(creds, "download", { id: songId }, true);
+  const profile = downloadProfile(quality);
+  return mediaUrl(creds, profile.endpoint, { id: songId, ...profile.params }, true);
 }
 
 export const subsonicApi = {

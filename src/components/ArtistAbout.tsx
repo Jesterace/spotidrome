@@ -6,7 +6,7 @@ import { getCoverArtUrl, subsonicApi } from "../api/subsonic";
 import type { SubsonicArtistInfo2 } from "../types/subsonic";
 import CoverImage from "./CoverImage";
 import { openExternal } from "../utils/openExternal";
-import { isTauriApp } from "../utils/platformFetch";
+import { isDesktopTauriApp } from "../utils/platformFetch";
 import { useLidarrStore } from "../store/lidarrStore";
 import AddToLidarrButton from "./AddToLidarrButton";
 
@@ -30,7 +30,7 @@ export default function ArtistAbout({ artistId }: { artistId: string }) {
   const [info, setInfo] = useState<SubsonicArtistInfo2 | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
   const [expanded, setExpanded] = useState(false);
-  const desktop = isTauriApp();
+  const desktop = isDesktopTauriApp();
   const lidarrConnected = useLidarrStore((s) => s.connection() !== null);
   const loadLidarr = useLidarrStore((s) => s.load);
   const knownArtists = useLidarrStore((s) => s.knownArtists);
